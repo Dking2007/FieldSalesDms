@@ -1,0 +1,42 @@
+# Nạp lại dữ liệu demo cho bản demo công khai: mỗi đêm 2 giờ sáng giờ Việt Nam, hoặc bấm "Run workflow" lần đầu.
+# Cần secret DEMO_DATABASE_URL: chuỗi kết nối Neon dạng .NET (Host=...;Database=...;Username=...;Password=...;SSL Mode=Require).
+name: Demo reset
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+    steps:
+      - name: Có secret DEMO_DATABASE_URL
+        run: |
+          if [ -z "$DEMO_DATABASE_URL" ]; then echo "::notice::Chưa đặt secret DEMO_DATABASE_URL, bỏ qua."; echo "SKIP=1" >> "$GITHUB_ENV"; fi
+      - uses: actions/checkout@v7
+        if: env.SKIP != '1'
+      - uses: actions/setup-dotnet@v6
+        if: env.SKIP != '1'
+        with:
+          dotnet-version: 10.0.x
+      - name: Xóa và nạp lại dữ liệu demo
+        if: env.SKIP != '1'
+        env:
+          ASPNETCORE_ENVIRONMENT: Staging
+          ConnectionStrings__Default: ${{ secrets.DEMO_DATABASE_URL }}
+          Demo__Enabled: "true"
+          Demo__Public: "true"
+        run: dotnet run -c Release --project src/FieldSalesDms.Web -- seed-demo --reset

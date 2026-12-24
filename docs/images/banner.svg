@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F7FD"/><stop offset="1" stop-color="#EAF0FB"/></linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F7BF7"/><stop offset=".55" stop-color="#2F55D4"/><stop offset="1" stop-color="#2443AE"/></linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1E326E" flood-opacity=".14"/></filter>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9AA8C7"/></marker>
+  </defs>
+  <rect width="1280" height="300" rx="20" fill="url(#bg)"/>
+  <circle cx="90" cy="40" r="140" fill="#DCE7FF" opacity=".6"/>
+  <circle cx="1210" cy="280" r="150" fill="#D9F3EE" opacity=".6"/>
+
+  <!-- Phone -->
+  <g filter="url(#sh)">
+    <rect x="70" y="60" width="300" height="180" rx="18" fill="#fff" stroke="#E2E8F2"/>
+  </g>
+  <rect x="96" y="86" width="56" height="96" rx="12" fill="#0F172A"/>
+  <rect x="101" y="92" width="46" height="84" rx="8" fill="#EAF1FF"/>
+  <rect x="107" y="100" width="34" height="8" rx="4" fill="#2F55D4"/>
+  <rect x="107" y="114" width="34" height="6" rx="3" fill="#C9D5F2"/>
+  <rect x="107" y="125" width="26" height="6" rx="3" fill="#C9D5F2"/>
+  <circle cx="124" cy="160" r="8" fill="#2F55D4"/>
+  <text x="172" y="106" font-size="19" font-weight="700" fill="#0F172A">Nhân viên</text>
+  <text x="172" y="132" font-size="14" fill="#475569">Điện thoại, ở điểm bán</text>
+  <text x="172" y="160" font-size="13" fill="#2F55D4">Phiếu đơn · GPS · ảnh</text>
+  <text x="172" y="180" font-size="13" fill="#2F55D4">Nhận hàng · chốt ngày</text>
+  <text x="96" y="218" font-size="12" fill="#64748B">Chạy được khi mạng yếu, gửi lại sau</text>
+
+  <path d="M380 150 H480" stroke="#9AA8C7" stroke-width="3" stroke-dasharray="6 6" marker-end="url(#ar)"/>
+
+  <!-- Server -->
+  <g filter="url(#sh)">
+    <rect x="490" y="50" width="300" height="200" rx="18" fill="url(#hero)"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="2.2" opacity=".95">
+    <rect x="518" y="80" width="56" height="18" rx="5"/><rect x="518" y="104" width="56" height="18" rx="5"/><rect x="518" y="128" width="56" height="18" rx="5"/>
+  </g>
+  <g fill="#fff"><circle cx="528" cy="89" r="2.5"/><circle cx="528" cy="113" r="2.5"/><circle cx="528" cy="137" r="2.5"/></g>
+  <text x="592" y="96" font-size="19" font-weight="700" fill="#fff">Máy chủ</text>
+  <text x="592" y="120" font-size="14" fill="#DDE6FF">ASP.NET Core · PostgreSQL</text>
+  <text x="518" y="180" font-size="13" fill="#fff">Quy tắc nghiệp vụ BR-xx · lọc quyền</text>
+  <text x="518" y="200" font-size="13" fill="#fff">Chứng từ không xóa cứng · tồn FIFO</text>
+  <text x="518" y="220" font-size="13" fill="#fff">Nhật ký nối chuỗi băm</text>
+
+  <path d="M800 150 H900" stroke="#9AA8C7" stroke-width="3" stroke-dasharray="6 6" marker-end="url(#ar)"/>
+
+  <!-- Office -->
+  <g filter="url(#sh)">
+    <rect x="910" y="60" width="300" height="180" rx="18" fill="#fff" stroke="#E2E8F2"/>
+  </g>
+  <rect x="936" y="86" width="84" height="60" rx="8" fill="#EAF1FF"/>
+  <path d="M942 132 L960 116 L974 124 L992 104 L1012 112" fill="none" stroke="#2F55D4" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="992" cy="104" r="3.5" fill="#0D9488"/>
+  <rect x="946" y="150" width="64" height="6" rx="3" fill="#C9D5F2"/>
+  <text x="1036" y="106" font-size="19" font-weight="700" fill="#0F172A">Văn phòng</text>
+  <text x="1036" y="132" font-size="14" fill="#475569">Máy tính, 3 vai trò</text>
+  <text x="936" y="186" font-size="13" fill="#2F55D4">Bản đồ điều hành · thị trường</text>
+  <text x="936" y="206" font-size="13" fill="#2F55D4">KPI · phiên tháng · báo cáo Excel</text>
+  <text x="936" y="226" font-size="12" fill="#64748B">Đi sâu: tỉnh → khu vực → người → điểm</text>
+</svg>

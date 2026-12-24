@@ -19,7 +19,8 @@ public class TwoFactorService(UserManager<AppUser> users, AppDbContext db, ICloc
     public static bool Required(System.Security.Claims.ClaimsPrincipal user) => user.IsInRole(AppRoles.Admin) || user.IsInRole(AppRoles.Analyst);
 
     /// <summary>Tạm bỏ bước đổi mật khẩu lần đầu và hai lớp khi chạy thử (quyết định 2026-12-19). Chỉ có tác dụng ở Development, máy thật luôn bắt buộc (BR-205).</summary>
-    public static bool SkipLoginSteps(IHostEnvironment env, IConfiguration config) => env.IsDevelopment() && config.GetValue("Auth:SkipLoginSteps", false);
+    public static bool SkipLoginSteps(IHostEnvironment env, IConfiguration config) =>
+        (env.IsDevelopment() && config.GetValue("Auth:SkipLoginSteps", false)) || PublicDemo.On(env, config);
 
     /// <summary>Khóa bí mật (Base32) để gõ vào ứng dụng xác thực; chưa có thì tạo. Created = vừa tạo (Identity đổi security stamp, phải làm mới phiên).</summary>
     public async Task<(string Key, bool Created)> KeyAsync(AppUser user)

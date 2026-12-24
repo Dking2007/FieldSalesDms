@@ -1,0 +1,16 @@
+# Bản demo công khai trên Render (gói miễn phí). CSDL ở Neon: dán chuỗi kết nối dạng .NET vào ConnectionStrings__Default khi tạo dịch vụ.
+# Dữ liệu demo do GitHub Actions nạp và đặt lại mỗi đêm (.github/workflows/demo-reset.yml).
+services:
+  - type: web
+    name: fieldsales-dms-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Demo__Enabled
+        value: "true"
+      - key: Demo__Public
+        value: "true"

@@ -20,6 +20,8 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+// Bản demo công khai: tài khoản thử dùng chung nằm trong tệp riêng, chỉ nạp khi bật Demo:Public
+if (builder.Configuration.GetValue("Demo:Public", false)) builder.Configuration.AddJsonFile("demo-accounts.json", optional: false);
 
 // Log không chứa số điện thoại đầy đủ hay mật khẩu (security.md); sink thêm bằng DI (test dùng sink trong bộ nhớ)
 builder.Host.UseSerilog((ctx, services, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).ReadFrom.Services(services)
@@ -192,6 +194,8 @@ builder.Services
         o.Password.RequiredUniqueChars = 1;
         o.Lockout.MaxFailedAccessAttempts = 5;
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        // Bản demo công khai: tài khoản dùng chung, một người gõ sai không được khóa luôn người khác
+        o.Lockout.AllowedForNewUsers = !PublicDemo.On(builder.Environment, builder.Configuration);
         o.User.AllowedUserNameCharacters = "0123456789";
     })
     .AddEntityFrameworkStores<AppDbContext>()
@@ -290,6 +294,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownProxies.Clear();
     o.KnownProxies.Add(System.Net.IPAddress.Loopback);
     o.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+    // Bản demo công khai chạy sau proxy của nền tảng (Render), địa chỉ proxy không cố định: tin một bước chuyển tiếp
+    if (PublicDemo.On(builder.Environment, builder.Configuration)) o.KnownProxies.Clear();
 });
 builder.Services.AddAppRateLimits(builder.Configuration);
 // API /field/api: enum đi dạng chữ ("Sold", "OnSite"), tên thuộc tính camelCase
@@ -319,6 +325,8 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"
 app.UseRequestLocalization("vi-VN");
 app.UseRouting();
 app.UseAuthentication();
+if (PublicDemo.On(app.Environment, app.Configuration))
+    app.Use(async (ctx, next) => { if (PublicDemo.IsLocked(ctx.Request)) ctx.Response.StatusCode = StatusCodes.Status403Forbidden; else await next(); });
 
 // Tài khoản mới hoặc vừa được cấp lại mật khẩu: bắt đổi trước khi làm gì khác (BR-210); rồi bắt bật hai lớp (BR-205)
 if (!TwoFactorService.SkipLoginSteps(app.Environment, app.Configuration)) app.Use(async (ctx, next) =>
@@ -370,11 +378,16 @@ using (var scope = app.Services.CreateScope())
 {
     var demo = args.Contains("seed-demo") ? scope.ServiceProvider.GetRequiredService<DemoDataService>() : null;
     demo?.EnsureAllowed(); // chặn trước khi đụng CSDL (BR-182)
+    // seed-demo --reset: xóa sạch CSDL demo rồi nạp lại (bản demo công khai đặt lại mỗi đêm)
+    if (demo is not null && args.Contains("--reset"))
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlRawAsync("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
     await scope.ServiceProvider.GetRequiredService<DbSeeder>().RunAsync();
     if (demo is not null)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8; // cửa sổ lệnh Windows mặc định không hiện được dấu
-        Console.WriteLine((await demo.LoadAsync()).Message);
+        var loaded = await demo.LoadAsync();
+        Console.WriteLine(loaded.Message);
+        if (loaded.Created == 0) return;
         // Bảng tổng hợp bán, nhóm điểm bán, khả năng thôi mua (Thị trường) thường tính ban đêm; tính luôn để xem được số mẫu ngay
         var cube = scope.ServiceProvider.GetRequiredService<SalesCubeService>();
         var clock = scope.ServiceProvider.GetRequiredService<IClock>();

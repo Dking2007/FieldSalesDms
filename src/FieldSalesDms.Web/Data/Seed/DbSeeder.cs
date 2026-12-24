@@ -52,7 +52,7 @@ public class DbSeeder(AppDbContext db, UserManager<AppUser> users, RoleManager<I
 
         await EnsureUser(config["Seed:AdminPhone"], config["Seed:AdminPassword"], config["Seed:AdminName"] ?? "Trưởng phòng", AppRoles.Admin, mustChange: true);
 
-        if (env.IsDevelopment())
+        if (env.IsDevelopment() || PublicDemo.On(env, config))
             foreach (var u in config.GetSection("Seed:DevUsers").GetChildren())
                 await EnsureUser(u["Phone"], u["Password"], u["Name"] ?? "", u["Role"] ?? AppRoles.Rep, mustChange: u.GetValue("MustChangePassword", false));
     }

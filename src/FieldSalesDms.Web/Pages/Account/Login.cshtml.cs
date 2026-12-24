@@ -20,6 +20,9 @@ public class LoginModel(SignInManager<AppUser> signIn, UserManager<AppUser> user
     public string? Error { get; private set; }
     public const string WrongCredentials = "Số điện thoại hoặc mật khẩu không đúng.";
 
+    public IReadOnlyList<(string Label, string Phone, string Password)> DemoAccounts =>
+        PublicDemo.On(env, config) ? PublicDemo.Accounts(config) : [];
+
     public void OnGet(string? returnUrl) => ReturnUrl = returnUrl;
 
     public async Task<IActionResult> OnPostAsync()

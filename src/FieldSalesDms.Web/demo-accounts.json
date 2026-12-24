@@ -1,0 +1,11 @@
+{
+  "//": "Tài khoản thử của bản demo công khai. Chỉ được đọc khi Demo:Public = true (Program.cs), tài khoản chỉ tạo ở môi trường Staging.",
+  "Seed": {
+    "DevUsers": [
+      { "Phone": "0911000001", "Password": "demo12345", "Name": "Nguyễn Hoài An", "Label": "Trưởng phòng", "Role": "Admin" },
+      { "Phone": "0911000002", "Password": "demo12345", "Name": "Phạm Quốc Đạt", "Label": "Giám sát", "Role": "Supervisor" },
+      { "Phone": "0911000003", "Password": "demo12345", "Name": "Vũ Thị Lan", "Label": "Tổng hợp", "Role": "Analyst" },
+      { "Phone": "0911000004", "Password": "demo12345", "Name": "Đinh Văn Tùng", "Label": "Nhân viên (điện thoại)", "Role": "Rep" }
+    ]
+  }
+}

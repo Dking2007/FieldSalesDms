@@ -24,3 +24,20 @@
     <button class="btn btn-primary btn-lg w-100">Đăng nhập</button>
     <p class="muted text-center m-0">Quên mật khẩu? Gọi Giám sát phân hiệu để được cấp lại.</p>
 </form>
+@if (Model.DemoAccounts.Count > 0)
+{
+    <div class="demo-try">
+        <p class="demo-try-h"><b>Bản demo công khai</b> · dữ liệu giả, tự đặt lại mỗi đêm. Bấm một vai trò để vào thử:</p>
+        <div class="demo-try-g">
+            @foreach (var a in Model.DemoAccounts)
+            {
+                <form method="post">
+                    <input type="hidden" name="Phone" value="@a.Phone" />
+                    <input type="hidden" name="Password" value="@a.Password" />
+                    <input type="hidden" name="Remember" value="false" />
+                    <button class="btn btn-outline-primary w-100">@a.Label</button>
+                </form>
+            }
+        </div>
+    </div>
+}

@@ -27,3 +27,8 @@
   body.auth .auth-card>h1{margin-top:44px}
   body.auth .auth-card>:last-child{margin-bottom:40px}
 }
+/* Bản demo công khai: nút vào thử từng vai trò */
+.demo-try{margin-top:20px;padding-top:16px;border-top:1px dashed #D5DCE8}
+.demo-try-h{font-size:.9rem;color:#475569;margin:0 0 10px}
+.demo-try-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.demo-try-g .btn{min-height:48px;font-weight:600}
