@@ -1,0 +1,23 @@
+# Cấu hình sao lưu FieldSalesDms. Chép thành /etc/fieldsalesdms/backup.conf (root:root, 0600) rồi sửa.
+# Mọi dòng đều có giá trị mặc định trong backup.sh; chỉ ghi dòng cần đổi. Không ghi mật khẩu vào tệp này.
+
+# Tên CSDL và tài khoản PostgreSQL sở hữu CSDL (dùng khi khôi phục)
+DB=fieldsalesdms
+DB_OWNER=fieldsales
+# Thư mục dữ liệu của ứng dụng: uploads, archive, keys, audit-anchor nằm trong đây
+DATA_DIR=/var/lib/fieldsalesdms
+# Nơi giữ bản sao lưu tại chỗ (ổ HDD gương). Bên trong có daily/, weekly/, monthly/
+BACKUP_DIR=/srv/fieldsales-hdd/backup
+# Tệp mật khẩu mã hóa bản sao lưu (một dòng, root:root 0600). Mật khẩu in giấy, cất cùng khóa khôi phục ổ đĩa
+PASSPHRASE_FILE=/etc/fieldsalesdms/backup.pass
+# Tệp cấu hình ứng dụng, chép kèm vào bản sao lưu (đã mã hóa)
+APP_ENV=/etc/fieldsalesdms/fieldsalesdms.env
+# Số bản giữ lại: ngày, tuần (Chủ nhật), tháng (ngày 1)
+KEEP_DAILY=7
+KEEP_WEEKLY=4
+KEEP_MONTHLY=12
+
+# Bản thứ 3 ngoài văn phòng, đặt tại Việt Nam (để trống = chưa có, bỏ qua).
+# Ví dụ: OFFSITE_TARGET=fieldsales-backup@kho.example.vn:/srv/fieldsales
+OFFSITE_TARGET=
+OFFSITE_SSH_KEY=/etc/fieldsalesdms/offsite_ed25519

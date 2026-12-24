@@ -1,0 +1,59 @@
+{
+  "version": "3.0",
+  "defaultProvider": "jsdelivr",
+  "libraries": [
+    {
+      "library": "bootstrap@5.3.8",
+      "destination": "wwwroot/lib/bootstrap/",
+      "files": [
+        "dist/css/bootstrap.min.css",
+        "dist/js/bootstrap.bundle.min.js"
+      ]
+    },
+    {
+      "library": "htmx.org@2.0.8",
+      "destination": "wwwroot/lib/htmx/",
+      "files": [
+        "dist/htmx.min.js"
+      ]
+    },
+    {
+      "library": "leaflet@1.9.4",
+      "destination": "wwwroot/lib/leaflet/",
+      "files": [
+        "dist/leaflet.js",
+        "dist/leaflet.css",
+        "dist/images/marker-icon.png",
+        "dist/images/marker-icon-2x.png",
+        "dist/images/marker-shadow.png",
+        "dist/images/layers.png",
+        "dist/images/layers-2x.png"
+      ]
+    },
+    {
+      "library": "chart.js@4.5.1",
+      "destination": "wwwroot/lib/chartjs/",
+      "files": [
+        "dist/chart.umd.min.js"
+      ]
+    },
+    {
+      "library": "@fontsource/be-vietnam-pro@5.2.8",
+      "destination": "wwwroot/lib/be-vietnam-pro/",
+      "files": [
+        "400.css",
+        "files/be-vietnam-pro-latin-400-normal.woff2",
+        "files/be-vietnam-pro-latin-ext-400-normal.woff2",
+        "files/be-vietnam-pro-vietnamese-400-normal.woff2",
+        "600.css",
+        "files/be-vietnam-pro-latin-600-normal.woff2",
+        "files/be-vietnam-pro-latin-ext-600-normal.woff2",
+        "files/be-vietnam-pro-vietnamese-600-normal.woff2",
+        "700.css",
+        "files/be-vietnam-pro-latin-700-normal.woff2",
+        "files/be-vietnam-pro-latin-ext-700-normal.woff2",
+        "files/be-vietnam-pro-vietnamese-700-normal.woff2"
+      ]
+    }
+  ]
+}

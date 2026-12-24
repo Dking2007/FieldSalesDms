@@ -1,0 +1,165 @@
+/* Giao diện văn phòng kiểu dashboard SaaS cao cấp (design-system.md mục 6i). Nạp sau site.css và đè lên quy tắc cũ.
+   Menu nền sáng, ô biểu tượng tô theo nhóm việc, điểm nhấn xanh chính; thẻ bo 16 px, bóng nhiều tầng mềm; không nền động, không hình minh họa. */
+:root{
+  --text:#101828;--text-2:#344054;--muted:#5D6B82;--border:#E6E9F0;--border-2:#D0D5DD;--line-2:#F2F4F7;
+  --bg:#F6F8FC;--surface:#fff;--primary:#2F55D4;--primary-700:#2443AE;--primary-50:#EEF2FF;--primary-100:#E0E7FF;--navy:#1D2939;
+  --ink:#0E1526;--ink-2:#151E35;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --shadow-2:0 2px 4px -2px rgba(16,24,40,.06),0 8px 16px -4px rgba(16,24,40,.10);
+  --shadow-3:0 24px 48px -12px rgba(16,24,40,.22);
+  --r-lg:16px;
+  --bs-primary:#2F55D4;--bs-primary-rgb:47,85,212;--bs-body-color:#101828;--bs-body-bg:#F6F8FC;
+}
+/* Nền: một quầng sáng tĩnh rất nhẹ ở góc trên, không chuyển động */
+body.office{background:radial-gradient(900px 420px at 85% -120px,rgba(79,110,247,.10),transparent 70%),radial-gradient(700px 360px at 30% -160px,rgba(46,196,182,.07),transparent 70%),var(--bg)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
+/* ---- Menu trái nền sáng (2026-12-23) ----
+   Màu có chủ đích: màu xanh chính = đang chọn, bấm được; màu nhóm việc (NavMenu.Tile) chỉ ở ô biểu tượng,
+   cùng nhóm cùng màu ở menu, đầu trang và thẻ số. Đỏ nhạt chỉ cho số việc đang chờ. */
+body.office .side{color:var(--text-2);border-right:1px solid #E4E8F0;background:radial-gradient(240px 180px at 0 0,rgba(91,124,250,.10),transparent 70%),linear-gradient(180deg,#F8FAFD,#F1F4F9)}
+.side .logo{border-bottom:1px solid var(--line-2)}
+.side .logo .mk{width:38px;height:38px;border-radius:11px;background:#fff;box-shadow:0 0 0 1px var(--border),0 1px 2px rgba(16,24,40,.06)}
+.side .logo b,.side .me b{color:var(--text)}
+.side .logo span,.side .me span{color:var(--muted)}
+.side .nav-l{color:#98A2B3;letter-spacing:.08em;font-weight:600}
+body.office .side nav a{min-height:42px;padding:5px 10px 5px 6px;gap:11px;border-radius:10px;color:var(--text-2);font-weight:500}
+body.office .side nav a:hover{background:rgba(255,255,255,.75);color:var(--text);box-shadow:0 0 0 1px rgba(16,24,40,.04)}
+body.office .side nav a.on{background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.06),0 2px 8px -2px rgba(16,24,40,.08),0 0 0 1px rgba(16,24,40,.05);color:var(--primary-700);font-weight:600}
+.side nav a.on::before{display:block;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--primary)}
+/* Ô biểu tượng hai tông: nền nhạt và hình đậm cùng một màu nhóm */
+.ni{--c:#64748B;--t:#EEF1F6;width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;color:var(--c);background:var(--t);box-shadow:none}
+.ni svg{width:18px;height:18px;fill:currentColor}.ni svg.i{width:17px;height:17px;fill:none;stroke:currentColor}
+.ni.blue{--c:#2563EB;--t:#EAF1FF}.ni.cyan{--c:#0284C7;--t:#E6F4FB}.ni.green{--c:#0D9488;--t:#E3F6F3}.ni.violet{--c:#7C3AED;--t:#F1ECFE}
+.ni.amber{--c:#D97706;--t:#FEF3E2}.ni.rose{--c:#DB2777;--t:#FDEBF3}.ni.orange{--c:#EA580C;--t:#FFEFE6}.ni.slate{--c:#64748B;--t:#EEF1F6}
+.side nav a:hover .ni{transform:none}
+.side nav a.on .ni{box-shadow:0 0 0 1px rgba(255,255,255,.9),0 1px 3px rgba(16,24,40,.10)}
+.side .nav-n{background:#FEE4E2;color:#B42318;box-shadow:none;font-weight:700}
+.side nav a.on .nav-n{background:var(--primary);color:#fff}
+body.office .side .me{margin:auto 0 0;padding:10px;border:1px solid #E4E8F0;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.side-mini body.office .side .me{border:0;border-radius:0;background:none;box-shadow:none}
+.side .av{background:linear-gradient(135deg,#5B7CFA,#2EC4B6);color:#fff}
+.side .btn-icon{color:#98A2B3}
+.side .btn-icon:hover{background:#F2F4F7;color:var(--text)}
+.side nav a:focus-visible,.side-tg:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.side-mini .side .nav-l{background:var(--line-2)}
+.side-mini .side nav a.on::before{left:-10px}
+
+/* ---- Thanh trên, tab, đầu trang ---- */
+body.office .topbar{background:rgba(255,255,255,.92);border-bottom:1px solid var(--border)}
+body.office .content>.subnav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+.subnav a{font-weight:500}
+.subnav a[aria-current]{color:var(--primary);font-weight:600}
+.subnav a[aria-current]::after{background:var(--primary);height:2px}
+.qs{height:40px;border-radius:10px;background:#F2F4F7;border-color:transparent}
+.qs:hover,.qs:focus-visible{background:#fff;border-color:var(--border-2);box-shadow:0 0 0 4px var(--primary-50)}
+.icobtn{border-radius:10px;border-color:var(--border);background:#fff;color:#475467;box-shadow:var(--shadow)}
+.icobtn:hover,.icobtn[aria-expanded=true]{border-color:var(--border-2);background:#F9FAFB;color:var(--text)}
+.ph h1{font-size:26px;letter-spacing:-.02em;line-height:1.25}
+.ph p,.ph .say{color:var(--muted)}
+.bs-load{background:linear-gradient(90deg,var(--primary),#2EC4B6)}
+
+/* ---- Thẻ ---- */
+body.office :is(.card-t,.card-b,.tile){border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+body.office .card-b{padding:20px}
+body.office .card-b>h2:first-child,body.office .card-b>header h2{font-size:16px;font-weight:600;letter-spacing:-.01em}
+body.office .tile:hover{border-color:var(--border-2);box-shadow:var(--shadow-2)}
+/* Thẻ số: nhãn nhỏ phía trên, số lớn, mặt hơi sáng dần */
+.stat{border-radius:16px;padding:16px 18px 18px;background:linear-gradient(180deg,#fff,#FBFCFE);box-shadow:var(--shadow)}
+.stat span{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.stat b{font-size:30px;letter-spacing:-.03em}
+a.stat:hover{border-color:var(--border-2);box-shadow:var(--shadow-2)}
+/* Bảng: đầu cột nền xám nhạt, chữ nhỏ in hoa nhẹ */
+.card-t thead th{background:#F8FAFC;color:#5D6B82;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.card-t .table>tbody>tr:not(.grp):hover>*{--bs-table-bg-state:#F6F8FD}
+/* Nhãn trạng thái: viền mảnh cùng tông */
+.tag{padding:2px 9px;box-shadow:inset 0 0 0 1px rgba(16,24,40,.06)}
+.tag.ok{box-shadow:inset 0 0 0 1px rgba(4,120,87,.18)}.tag.warn{box-shadow:inset 0 0 0 1px rgba(180,83,9,.20)}.tag.info{box-shadow:inset 0 0 0 1px rgba(47,85,212,.18)}
+
+/* ---- Nút ---- */
+body.office .btn{border-radius:10px;font-weight:600}
+body.office .btn-primary{background-image:linear-gradient(180deg,#3A62E6,#2F55D4);border-color:#2A4CC4;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(16,24,40,.12)}
+body.office .btn-primary:hover{background-image:linear-gradient(180deg,#3358DA,#2648BE)}
+body.office .btn-outline-primary{--bs-btn-color:#344054;--bs-btn-border-color:var(--border-2);--bs-btn-hover-bg:#F9FAFB;--bs-btn-hover-color:#101828;--bs-btn-hover-border-color:#C2C8D2;--bs-btn-active-bg:#F2F4F7;--bs-btn-active-color:#101828;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+body.office .btn:not(.btn-link):not(:disabled):not(.disabled):hover{transform:none}
+body.office .btn:not(.btn-link):active{transform:none}
+.form-control,.form-select{border-radius:10px;border-color:var(--border-2)}
+.form-control:focus,.form-select:focus{border-color:#8DA2F0;box-shadow:0 0 0 4px var(--primary-50)}
+
+/* ---- Chip lọc và nút chọn đoạn ---- */
+.chips{gap:6px}
+.chips a{min-height:34px;padding:0 13px;font-size:var(--fs-sm);font-weight:500;border-color:var(--border);background:#fff;color:var(--text-2);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.chips a:hover:not([aria-current]){background:#F9FAFB;border-color:var(--border-2)}
+.chips a[aria-current]{background:var(--primary-50);border-color:#C7D2FE;color:#2443AE;font-weight:600;box-shadow:none}
+.seg{padding:3px;gap:2px;border-color:transparent;border-radius:11px;background:#EEF0F4}
+.seg a,.seg button{border-radius:8px;padding:5px 12px}
+.seg a[aria-current],.seg a.on,.seg button[aria-pressed=true],.seg .on{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.10)}
+
+/* ---- Đăng nhập: khối thương hiệu cùng màu mực với menu, bỏ lá bay và đường đồng mức ---- */
+.brandbg{background:radial-gradient(240px 170px at 100% 0,rgba(255,255,255,.24),transparent 70%),linear-gradient(135deg,#4F7BF7,#2F55D4 55%,#2443AE)}
+.brandbg::before,.brandbg::after,.brandbg .blob,.brandbg .leaves{display:none}
+@media (min-width:900px){.brandbg{background:var(--bg)}html body.auth .auth-card>.auth-brand{background:radial-gradient(240px 170px at 100% 0,rgba(255,255,255,.24),transparent 70%),linear-gradient(135deg,#4F7BF7,#2F55D4 55%,#2443AE)}}
+
+/* ===== Nâng cấp theo mẫu dashboard bán hàng (Dribbble "sales management", 2026-12-23) ===== */
+/* Đầu trang: tiêu đề bên trái, nút và chọn kỳ bên phải trên cùng một hàng */
+@media (min-width:1200px){
+  .ph{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:24px}
+  .ph-tools{flex-wrap:nowrap}
+}
+/* Dải số chính: các thẻ rời, thẻ đầu tô màu mực làm điểm nhấn */
+.figs{gap:14px;border:0;background:none;border-radius:0}
+.figs>.fig,.figs>a.fig:first-child,.figs>a.fig:last-child{border:1px solid var(--border);border-radius:16px;background:linear-gradient(180deg,#fff,#FBFCFE);box-shadow:var(--shadow);padding:16px 20px 18px}
+.fig+.fig{border-left:1px solid var(--border)}
+.fig>span:first-child{font-size:12.5px;font-weight:600;color:var(--muted)}
+a.fig[href]{transition:box-shadow var(--dur-1),border-color var(--dur-1)}
+a.fig[href]:hover{background:linear-gradient(180deg,#fff,#FBFCFE);border-color:var(--border-2);box-shadow:var(--shadow-2)}
+body .figs>.fig:first-child{position:relative;overflow:hidden;border-color:transparent;color:#fff;background:radial-gradient(240px 170px at 100% 0,rgba(255,255,255,.24),transparent 70%),linear-gradient(135deg,#4F7BF7,#2F55D4 55%,#2443AE);box-shadow:0 12px 24px -12px rgba(47,85,212,.55)}
+body .figs>a.fig:first-child:hover{background:radial-gradient(240px 170px at 100% 0,rgba(255,255,255,.30),transparent 70%),linear-gradient(135deg,#5A84F8,#3459DA 55%,#2747B5);border-color:transparent}
+.figs>.fig:first-child>span:first-child,.figs>a.fig[href]:first-child:hover>span:first-child{color:#DCE5FF}
+.figs>.fig:first-child>b small,.figs>.fig:first-child p{color:#E3E9FF}
+.figs>.fig:first-child .blt{background:rgba(255,255,255,.26)}
+.figs>.fig:first-child .blt em{background:#fff;box-shadow:none}
+@media (max-width:1250px){.fig:nth-child(n+3){border-top:1px solid var(--border)}.fig:nth-child(3){border-left:1px solid var(--border)}}
+/* % tăng giảm: viên nhãn màu như các mẫu, chữ "so ..." để thường bên cạnh */
+body.office em.dl .dp{display:inline-flex;align-items:center;gap:3px;margin-right:4px;padding:1px 8px;border-radius:999px;font-style:normal;font-weight:600;font-size:12px;line-height:1.6}
+body.office em.dl .dp span{font-size:8px}
+body.office em.dl.up .dp{background:#ECFDF3;color:#067647;box-shadow:inset 0 0 0 1px #ABEFC6}
+body.office em.dl.down .dp{background:#FEF3F2;color:#B42318;box-shadow:inset 0 0 0 1px #FECDCA}
+body.office em.dl:is(.up,.down){color:var(--muted)}
+body.office .mk-t.on em.dl .dp,body.office .figs>.fig:first-child em.dl .dp{background:rgba(255,255,255,.20);color:#fff;box-shadow:none}
+/* Thẻ bảng: tiêu đề có đường kẻ dưới, như đầu thẻ ở các mẫu */
+body.office .card-t>h2:first-child{margin:0;padding-bottom:12px!important;border-bottom:1px solid var(--line-2)}
+/* Thẻ đang xem ở Thị trường: cùng kiểu thẻ số chính */
+body.office .mk-t.on,body.office .mk-t.on:hover{border-color:transparent;background:radial-gradient(240px 170px at 100% 0,rgba(255,255,255,.24),transparent 70%),linear-gradient(135deg,#4F7BF7,#2F55D4 55%,#2443AE);box-shadow:0 12px 24px -12px rgba(47,85,212,.55)}
+body.office .mk-t.on small,body.office .mk-t.on em,body.office .mk-t.on b small{color:#E3E9FF}
+/* Đầu trang: ô màu nhóm việc bên trái tiêu đề */
+.ph-h{display:flex;align-items:center;gap:14px;min-width:0}.ph-h>div{min-width:0}
+.ph-h>.ni{width:46px;height:46px;border-radius:13px;box-shadow:inset 0 0 0 1px rgba(16,24,40,.04)}
+.ph-h>.ni svg{width:25px;height:25px}.ph-h>.ni svg.i{width:23px;height:23px}
+/* Màn hẹp: bỏ ô màu ở đầu trang và thẻ số để chữ không bị dồn */
+@media (max-width:900px){.ph-h>.ni{display:none}}
+@media (max-width:600px){.fig>span:first-child>.ni{display:none}.fig>b{white-space:normal}}
+/* Thẻ số: ô màu nhóm việc cạnh tên số; thẻ chính dùng ô trắng trong */
+.fig>span:first-child{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.fig>span:first-child>.ni{width:34px;height:34px;border-radius:10px}
+.figs>.fig:first-child>span:first-child>.ni{--c:#fff;--t:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+html body.office .mk-t.on em.dl,html body.office .figs>.fig:first-child em.dl{color:#E3E9FF}
+
+/* ---- Nút thu / mở menu (2026-12-23) ----
+   Máy tính: nút tròn cố định trên mép phải menu, cùng một chỗ dù menu mở hay thu gọn; vùng bấm rộng hơn hình.
+   Màn hẹp: menu là ngăn kéo, có nút ✕ ở đầu ngăn, bấm nền tối hoặc Esc cũng đóng. */
+@media (min-width:901px){
+  body.office .side .side-tg{position:absolute;top:26px;right:-14px;z-index:5;width:28px;height:28px;margin:0;border:1px solid #DCE1EA;border-radius:50%;background:#fff;color:var(--muted);box-shadow:0 1px 3px rgba(16,24,40,.10)}
+  body.office .side .side-tg::after{content:'';position:absolute;inset:-8px}
+  body.office .side .side-tg:hover{border-color:#B7C4F5;background:var(--primary-50);color:var(--primary)}
+  body.office .side .side-tg svg{width:16px;height:16px}
+  .side-mini body.office .side .side-tg{top:26px}
+}
+.side-x{display:none}
+@media (max-width:900px){
+  .side .side-x{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-left:auto;padding:0;border:1px solid #E4E8F0;border-radius:10px;background:#fff;color:var(--text-2)}
+  .side .side-x:hover{background:#F2F4F7;color:var(--text)}
+  .icobtn[data-density]{display:none}
+}
+/* Thẻ gợi ý bản đồ bị trượt lệch khỏi quân cờ: ẩn mũi nhọn (map-kit.js) */
+.leaflet-tooltip.tip-moved::before{display:none}

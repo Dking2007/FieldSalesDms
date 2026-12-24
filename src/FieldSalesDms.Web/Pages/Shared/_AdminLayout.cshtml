@@ -1,0 +1,97 @@
+@inject PermissionService Perms
+@inject MenuBadgeService Badges
+@inject BellService Bell
+@inject CspNonce Nonce
+@{
+    var role = AppRoles.All.FirstOrDefault(r => User.IsInRole(r));
+    var menu = await Perms.MenuAsync(User);
+    var badges = User.Identity?.IsAuthenticated == true ? await Badges.ForCurrentUserAsync() : new Dictionary<string, int>();
+    var bell = User.Identity?.IsAuthenticated == true ? await Bell.ForCurrentUserAsync() : [];
+    var bellCount = bell.Sum(b => b.Count);
+    var path = Context.Request.Path.Value?.TrimEnd('/') ?? "";
+    var name = User.FindFirst("full_name")?.Value ?? "";
+    var initials = TeamMember.InitialsOf(name);
+}
+<!DOCTYPE html>
+<html lang="vi" spellcheck="false">
+<head>
+    <partial name="_Head" />
+    @* Nhớ menu thu gọn và kiểu bảng trước khi vẽ trang, để trang không nhảy *@
+    <script nonce="@Nonce.Value">try{if(localStorage.getItem('bs-side-mini')==='1')document.documentElement.classList.add('side-mini');if(localStorage.getItem('bs-dense')==='1')document.documentElement.classList.add('dense')}catch(e){}</script>
+    <title>@ViewData["Title"] · FieldSales DMS</title>
+</head>
+<body class="office">
+    <a class="skip visually-hidden-focusable" href="#content">Tới nội dung chính</a>
+    <aside class="side" id="side">
+        <div class="logo"><span class="mk"><img src="/img/logo-mark.svg" alt="" width="26" height="32" /></span><div><b>FieldSales DMS</b><span>Phòng Thị trường</span></div>
+            @* Máy tính: nút tròn trên mép phải menu, thu gọn còn cột biểu tượng. Màn hẹp: menu là ngăn kéo, đóng bằng nút ✕ *@
+            <button type="button" class="side-tg" data-side-toggle aria-controls="side" aria-expanded="true" aria-label="Thu gọn menu" data-tt="Thu gọn menu"><partial name="_Icon" model="@("left")" /></button>
+            <button type="button" class="side-x" data-side-close aria-label="Đóng menu"><partial name="_Icon" model="@("x")" /></button></div>
+        <nav aria-label="Menu chính">
+            @foreach (var it in menu)
+            {
+                var on = it.IsOn(path);
+                var (icon, tone) = NavMenu.Tile(it);
+                if (it.Href == "/admin/settings") {<div class="nav-l">Khác</div>}
+                <a href="@it.Href" class="@(on ? "on" : "")" data-tip="@it.Title" aria-current="@(on ? "page" : null)">@NavMenu.Chip(icon, tone)@it.Title@if (badges.TryGetValue(it.Href, out var n) && n > 0) {<b class="nav-n" aria-label="@n việc đang chờ">@(n > 99 ? "99+" : n.ToString())</b>}</a>
+            }
+        </nav>
+        <div class="me">
+            <div class="av">@initials</div>
+            <div><b>@name</b><span>@AppRoles.Display(role ?? "")</span></div>
+            <form method="post" asp-page="/Account/Logout"><button class="btn-icon" title="Đăng xuất" aria-label="Đăng xuất" data-no-busy><partial name="_Icon" model="@("lock")" /></button></form>
+        </div>
+    </aside>
+    <div class="side-scrim" data-side-close hidden></div>
+    <main class="content" id="content" tabindex="-1">
+        @* Bố cục theo mẫu design/mockups.html: thanh trên (tìm nhanh, phiên tháng, chuông) · hàng tab (ViewData SubNav hoặc section Tabs) · đầu trang (đường dẫn, tiêu đề; bên phải: nút ViewData Actions, chọn kỳ, section Tools) *@
+        <div class="topbar">
+            <button type="button" class="side-open" data-side-open aria-controls="side" aria-expanded="false" aria-label="Mở menu"><partial name="_Icon" model="@("menu")" /></button>
+            <button type="button" class="qs" data-qs-open aria-haspopup="dialog" aria-controls="qs"><partial name="_Icon" model="@("search")" /><span>@(role == AppRoles.Supervisor ? "Tìm điểm bán, chủ, số điện thoại…" : "Tìm chuyên viên, điểm bán…")</span><kbd>Ctrl K</kbd></button>
+            @await Component.InvokeAsync("SessionBar")
+            <span class="tb-sp"></span>
+            <button type="button" class="icobtn" data-density aria-pressed="false" aria-label="Bảng gọn"><partial name="_Icon" model="@("rows")" /></button>
+            <div class="bell">
+                <button type="button" class="icobtn" data-bell aria-haspopup="true" aria-expanded="false" aria-controls="bell-pop" aria-label="@(bellCount > 0 ? $"Việc đang chờ: {bellCount}" : "Việc đang chờ")"><partial name="_Icon" model="@("bell")" />@if (bellCount > 0) {<span class="dot-n">@(bellCount > 99 ? "99+" : bellCount.ToString())</span>}</button>
+                <div class="shp" id="bell-pop" hidden hx-get="/admin/tim?handler=Bell" hx-trigger="bell-load" hx-swap="innerHTML">
+                    <div class="shp-h"><b>Việc đang chờ</b><small>Đang tải…</small></div>
+                </div>
+            </div>
+        </div>
+        @if (ViewData[PageChrome.SubNav] is IReadOnlyList<NavMenu.Item> { Count: > 1 } subnav) {<partial name="_SubNav" model="subnav" />}
+        @await RenderSectionAsync("Tabs", required: false)
+        <div class="ph">
+            <div class="ph-h">
+                @* Ô màu nhóm việc của mục menu đang mở: cùng màu với menu trái, để biết đang ở khu nào *@
+                @if (menu.FirstOrDefault(m => m.IsOn(path)) is { } cur) {var (ci, ct) = NavMenu.Tile(cur); @NavMenu.Chip(ci, ct)}
+                <div>
+                    @if (ViewData[PageChrome.Crumbs] is IReadOnlyList<(string Title, string? Href)> crumbs) {<partial name="_Breadcrumb" model="crumbs" />}
+                    <h1>@ViewData["Title"]</h1>@if (ViewData["Sub"] is string sub) {<p class="say">@sub</p>}
+                </div>
+            </div>
+            <div class="ph-tools">
+                @if (ViewData[PageChrome.Actions] is IReadOnlyList<(string Title, string Icon, string Href)> actions)
+                {
+                    foreach (var a in actions) {<a class="btn btn-outline-primary" href="@a.Href"><partial name="_Icon" model="a.Icon" />@a.Title</a>}
+                }
+                @if (ViewData[PageChrome.Period] is Period period) {<partial name="_PeriodPicker" model="period" />}
+                @await RenderSectionAsync("Tools", required: false)
+            </div>
+        </div>
+        <div id="flash" role="status">@if (TempData["Ok"] is string ok) {<div class="flash"><partial name="_Icon" model="@("check")" />@ok</div>}</div>
+        @RenderBody()
+    </main>
+    <dialog class="shs" id="qs" aria-label="Tìm nhanh">
+        <div class="shs-b">
+            <label><partial name="_Icon" model="@("search")" /><input type="search" name="q" placeholder="Tên chuyên viên, điểm bán, nhà phân phối, số phiếu hoặc màn hình" autocomplete="off" aria-label="Tìm nhanh" aria-controls="qs-l"
+                hx-get="/admin/tim" hx-trigger="input changed delay:250ms, qs-load" hx-target="#qs-l" hx-sync="this:replace" /><kbd>Esc</kbd></label>
+            <div class="shs-l" id="qs-l" role="listbox"></div>
+        </div>
+    </dialog>
+    <script src="~/lib/htmx/dist/htmx.min.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/soft-nav.js" asp-append-version="true"></script>
+    <script src="~/js/view-tools.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

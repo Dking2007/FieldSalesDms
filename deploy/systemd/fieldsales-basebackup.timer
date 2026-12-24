@@ -1,0 +1,9 @@
+[Unit]
+Description=FieldSalesDms - lịch bản gốc PostgreSQL (Chủ nhật 04:00)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+
+[Install]
+WantedBy=timers.target

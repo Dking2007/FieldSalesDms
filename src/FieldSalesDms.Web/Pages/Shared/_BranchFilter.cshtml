@@ -1,0 +1,17 @@
+@model BranchChips
+@* Lọc phân hiệu bằng hàng chip, dùng chung mọi màn (design-system.md 6c): mỗi chip là một đường dẫn, giữ các bộ lọc khác. *@
+@{
+    string Href(int? id)
+    {
+        var q = Context.Request.Query.Where(kv => kv.Key != Model.Key && !BranchChips.PageKeys.Contains(kv.Key) && !(Model.Drop ?? []).Contains(kv.Key))
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}").Append($"{Model.Key}={id}");
+        return Context.Request.Path + "?" + string.Join("&", q);
+    }
+}
+@if (Model.Items.Count > 1)
+{
+    <nav class="chips @Model.Css" aria-label="@Model.Label">
+        <a href="@Href(null)" aria-current="@(Model.Current is null ? "true" : null)">@Model.All</a>
+        @foreach (var (id, name) in Model.Items) {<a href="@Href(id)" aria-current="@(Model.Current == id ? "true" : null)">@name</a>}
+    </nav>
+}

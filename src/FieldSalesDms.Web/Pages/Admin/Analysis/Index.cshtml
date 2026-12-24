@@ -1,0 +1,93 @@
+@page "/admin/bao-cao/phan-tich"
+@using FieldSalesDms.Web.Services.Insights
+@model FieldSalesDms.Web.Pages.Admin.Analysis.IndexModel
+@{
+    var v = Model.View;
+    ViewData["Title"] = v.Title;
+    ViewData["Sub"] = $"Số đã bán đến hết {v.Through:dd/MM/yyyy}.";
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string Inv(double x) => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    string Css(FindingKind k) => k switch { FindingKind.Risk => "risk", FindingKind.Opportunity => "good", FindingKind.Trend => "turn", _ => "chain" };
+    var pref = v.Preference;
+    var maxSwitch = Math.Max(1, pref.Switches.Select(x => x.Outlets).DefaultIfEmpty(0).Max());
+}
+@section Tools {
+    <nav class="period" aria-label="Kỳ xem">
+        @foreach (var (k, t) in new[] { ("thang", "Tháng"), ("quy", "Quý"), ("nam", "Năm") }) {<a href="@Model.Link(ky: k)" aria-current="@(v.PeriodKey == k ? "true" : null)">@t</a>}
+    </nav>
+    <a class="btn btn-outline-primary" href="@Model.Link(handler: "Excel")"><partial name="_Icon" model="@("dl")" /> Xuất báo cáo</a>
+}
+<div class="an-hd">
+    @foreach (var h in v.Headlines)
+    {
+        var up = h.Delta is null or >= 0;
+        <div class="card-b"><span>@h.Label</span><b class="num">@h.Value<small>@h.Unit</small></b>
+            <div>@MiniChart.Delta(h.Delta, h.Versus, h.IsPoints ? " điểm" : "%")
+                @MiniChart.Spark(h.Spark, up ? "good" : "weak", 92, 30, "tháng")</div>
+        </div>
+    }
+</div>
+<div class="bar mt-4 mb-2"><h2 class="an-h m-0">Phát hiện chính</h2>
+    @if (v.Hidden > 0) {<form method="post" action="@Model.Link(handler: "Show")">@Html.AntiForgeryToken()<button class="btn btn-sm btn-outline-primary">Hiện lại @v.Hidden phát hiện đã ẩn</button></form>}
+</div>
+@if (v.Findings.Count == 0) {<section class="card-b"><p class="muted m-0">Không có thay đổi nào đủ lớn để nêu ra trong kỳ này.</p></section>}
+<div class="an-fd">
+    @foreach (var f in v.Findings)
+    {
+        var hi = f.Bars.Max(b => b.Value);
+        <article class="card-b an-f @Css(f.Kind)">
+            <header><span class="an-t">@FieldSalesDms.Web.Pages.Admin.Analysis.IndexModel.KindName(f.Kind)</span>
+                <form method="post" action="@Model.Link(handler: "Hide")">@Html.AntiForgeryToken()<input type="hidden" name="khoa" value="@f.Key" /><input type="hidden" name="ten" value="@f.Title" /><button title="Ẩn phát hiện này trong tháng, nhật ký ghi lại">Không đúng, ẩn đi</button></form></header>
+            <h3>@f.Title</h3>
+            <div class="an-bn num" aria-hidden="true"><span>@f.Bars[0].Value.ToString("#,##0.#", vi)</span>@if (f.Bars.Count > 1) {<span>@f.Bars[^1].Value.ToString("#,##0.#", vi)</span>}</div>
+            <div class="an-b" role="img" aria-label="@string.Join(", ", f.Bars.Select(b => $"{b.Label}: {b.Value.ToString("#,##0.#", vi)}"))">
+                @foreach (var b in f.Bars) {<i class="@(b.On ? "on" : "")" style="height:@Inv(MiniChart.BarPct(b.Value, hi))%" title="@b.Label: @b.Value.ToString("#,##0.#", vi)"></i>}
+            </div>
+            <dl>@foreach (var (label, value) in f.Evidence) {<div><dt>@label</dt><dd>@value</dd></div>}</dl>
+            <footer><p>@f.Action</p><a class="btn btn-sm btn-outline-primary" href="@f.Href">Xem chi tiết</a></footer>
+        </article>
+    }
+</div>
+<h2 class="an-h mt-4 mb-2">Khách ưa chuộng sản phẩm nào</h2>
+@if (pref.Rows.Count == 0) {<section class="card-b"><p class="muted m-0">Chưa có phiếu đơn trong 90 ngày gần đây.</p></section>}
+else
+{
+    <div class="an-2 wide">
+        <section class="card-b">
+            <div class="bar mb-2"><h2 class="m-0">Tỷ lệ điểm bán mua thường xuyên</h2>
+                <nav class="seg" aria-label="Chia nhóm"><a href="@Model.Link(nhom: "loai")" aria-current="@(v.GroupBy == "loai" ? "true" : null)">Theo loại điểm</a><a href="@Model.Link(nhom: "tinh")" aria-current="@(v.GroupBy == "tinh" ? "true" : null)">Theo tỉnh</a></nav></div>
+            <div class="table-responsive"><table class="an-m">
+                <thead><tr><th scope="col"><span class="visually-hidden">Sản phẩm</span></th>@foreach (var g in pref.Groups) {<th scope="col">@g</th>}</tr></thead>
+                <tbody>
+                    @foreach (var r in pref.Rows)
+                    {
+                        <tr><th scope="row"><span class="st-p">@Html.Raw(ProductLook.Mark(r.Name, r.Index, 22))@r.Name</span></th>
+                            @foreach (var c in r.Cells)
+                            {
+                                if (c.Percent is { } p) {<td class="@(p > 50 ? "dk" : "")" style="--a:@Inv((double)p)%" title="@c.Frequent / @c.Outlets điểm">@p.ToString("0", vi)%</td>}
+                                else {<td class="none" title="Nhóm có @c.Outlets điểm">chưa đủ số liệu</td>}
+                            }</tr>
+                    }
+                </tbody>
+            </table></div>
+            <p class="muted small mt-2 mb-0">Mua thường xuyên là mua ít nhất 2 lần trong 90 ngày. Ô càng đậm thì tỷ lệ càng cao.</p>
+        </section>
+        <section class="card-b">
+            <h2>Độ trung thành</h2>
+            <table class="table align-middle m-0 an-l">
+                <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Mua lại</th><th scope="col" class="text-end">Chu kỳ</th><th scope="col" class="text-end">Tỷ trọng</th></tr></thead>
+                <tbody>@foreach (var r in pref.Rows) {<tr><td><span class="st-p">@Html.Raw(ProductLook.Mark(r.Name, r.Index, 22))<b>@r.Name</b></span></td><td class="text-end num">@(r.Rebuy is { } rb ? rb.ToString("0", vi) + "%" : "—")</td><td class="text-end num">@(r.CycleDays is { } cd ? cd.ToString("0.#", vi) + " ngày" : "—")</td><td class="text-end num">@r.Share.ToString("0.#", vi)%</td></tr>}</tbody>
+            </table>
+        </section>
+    </div>
+    <div class="an-2 mt-3">
+        <section class="card-b"><h2>Khách đổi sản phẩm trong 90 ngày</h2>
+            @if (pref.Switches.Count == 0) {<p class="muted m-0">Chưa có điểm nào thôi mua một sản phẩm rồi chuyển sang sản phẩm khác.</p>}
+            @foreach (var x in pref.Switches) {<div class="an-r"><span>@x.From → <b>@x.To</b></span><span class="cov-bar"><i style="width:@(x.Outlets * 100 / maxSwitch)%"></i></span><b class="num">@x.Outlets.ToString("N0") điểm</b></div>}
+        </section>
+        <section class="card-b"><h2>Thường mua kèm</h2>
+            @if (pref.Pairs.Count == 0) {<p class="muted m-0">Chưa có phiếu đơn nào lấy hai sản phẩm.</p>}
+            @foreach (var x in pref.Pairs) {<div class="an-r"><span>@x.A và <b>@x.B</b></span><span class="cov-bar"><i style="width:@Inv((double)x.Percent)%"></i></span><b class="num">@x.Percent.ToString("0.#", vi)% phiếu</b></div>}
+        </section>
+    </div>
+}

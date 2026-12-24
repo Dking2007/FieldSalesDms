@@ -1,0 +1,39 @@
+@page "/account/two-factor/setup"
+@model FieldSalesDms.Web.Pages.Account.TwoFactor.SetupModel
+@{ ViewData["Title"] = "Xác thực hai lớp"; }
+<h1>Xác thực hai lớp</h1>
+@if (Model.RecoveryCodes is { } codes)
+{
+    <div class="alert alert-success" role="status">Đã bật. Từ lần đăng nhập sau, nhập thêm mã 6 số trên ứng dụng xác thực.</div>
+    <p><b>10 mã dự phòng</b> — mỗi mã dùng được một lần khi mất điện thoại. Chép ra giấy, cất cùng nơi giữ khóa khôi phục. Trang này chỉ hiện một lần.</p>
+    <ol class="tfa-codes num">@foreach (var c in codes) {<li>@c</li>}</ol>
+    <a class="btn btn-primary btn-lg w-100" href="/">Đã chép xong, vào làm việc</a>
+}
+else if (Model.AlreadyOn)
+{
+    <p>Tài khoản đã bật xác thực hai lớp.</p>
+    <a class="btn btn-outline-primary w-100 mb-2" href="/account/two-factor/recovery-codes">Tạo lại mã dự phòng</a>
+    <a class="btn btn-link w-100" href="/">Về trang chính</a>
+}
+else
+{
+    @if (Model.Required) {<p class="muted">Tài khoản Trưởng phòng và Tổng hợp phải bật xác thực hai lớp trước khi làm việc.</p>}
+    <ol class="vstack gap-2 ps-3">
+        <li>Cài ứng dụng xác thực trên điện thoại (Google Authenticator, Microsoft Authenticator…).</li>
+        <li>Trong ứng dụng chọn <b>Quét mã QR</b> rồi quét mã dưới đây:
+            <div class="tfa-qr" role="img" aria-label="Mã QR thiết lập xác thực hai lớp">@Html.Raw(Model.QrSvg)</div>
+            Không quét được thì chọn <b>Nhập khóa thiết lập</b>, tên tài khoản <b>FieldSales</b>, khóa:
+            <div class="tfa-key num" aria-label="Khóa thiết lập">@Model.Key</div>
+            <details class="small muted"><summary>Dán đường dẫn thay vì gõ khóa</summary><code class="tfa-uri">@Model.Uri</code></details>
+        </li>
+        <li>Nhập mã 6 số ứng dụng đang hiện.</li>
+    </ol>
+    <form method="post" class="vstack gap-3" novalidate>
+        @if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+        <div>
+            <label asp-for="Code" class="form-label">Mã 6 số</label>
+            <input asp-for="Code" class="form-control form-control-lg num" inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+        </div>
+        <button class="btn btn-primary btn-lg w-100">Bật xác thực hai lớp</button>
+    </form>
+}

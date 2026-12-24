@@ -1,0 +1,21 @@
+@page "/admin/cuoi-thang"
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.IndexModel
+@{
+    ViewData["Title"] = $"Kiểm kê và đối chiếu tháng {Model.Nav.Month}";
+    var rows = Model.Rows;
+    int counted = rows.Count(r => r.Counted), approved = rows.Count(r => r.Status == SettlementStatus.Approved);
+    int diff = rows.Count(r => r.Status == SettlementStatus.Draft && r.RemainingAbs > 0), waiting = rows.Count(r => r.Status == SettlementStatus.WaitingRep);
+    ViewData["Sub"] = $"{counted} / {rows.Count} người đã nộp kiểm kê, {approved} / {rows.Count} đối chiếu đã duyệt." + (diff > 0 ? $" {diff} người có chênh lệch." : "") + (waiting > 0 ? $" {waiting} bản chờ chuyên viên ký." : "");
+}
+@section Tabs {<partial name="_Steps" model="Model.Nav" />}
+<div class="st-wrap">
+    <partial name="_RepList" model="new SettlementListView(Model.Nav, rows, Model.Branches, Model.BranchId, null)" />
+    @{ var first = rows.FirstOrDefault(r => r.SettlementId is not null && r.Status != SettlementStatus.Approved && r.RemainingAbs > 0) ?? rows.FirstOrDefault(r => r.SettlementId is not null && r.Status != SettlementStatus.Approved) ?? rows.FirstOrDefault(r => r.SettlementId is not null); }
+    @if (first is null) {<section class="card-b"><p class="muted m-0">@(rows.Count == 0 ? "Không có chuyên viên nào làm việc trong tháng này." : "Chưa có ai nộp kiểm kê tháng này. Có kiểm kê thì phần mềm tự lập bản đối chiếu.")</p></section>}
+    else
+    {
+        <div id="st-detail" hx-get="/admin/cuoi-thang/doi-chieu/@first.SettlementId" hx-trigger="load" hx-select="#st-detail" hx-swap="outerHTML">
+            <section class="card-b"><p class="m-0"><a href="/admin/cuoi-thang/doi-chieu/@first.SettlementId">Mở đối chiếu của @first.RepName</a></p></section>
+        </div>
+    }
+</div>

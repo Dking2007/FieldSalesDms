@@ -1,0 +1,156 @@
+@page "/admin/phien-thang/{year:int?}/{month:int?}"
+@model FieldSalesDms.Web.Pages.Admin.Sessions.IndexModel
+@inject IClock Clock
+@using System.Text.Json
+@{
+    string Pct(decimal? p) => p is { } v ? $"{(v >= 0 ? "+" : "−")}{Math.Abs(v):0.#}%" : "—";
+    string Day(DateTime? utc) => utc is { } u ? Clock.ToLocal(u).ToString("dd/MM") : "";
+}
+@section Scripts {
+    <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}
+@if (Model.IsYear)
+{
+    ViewData["Title"] = $"Phiên tháng năm {Model.Y}";
+    ViewData["Sub"] = $"Sản lượng từng tháng, so cùng kỳ năm {Model.Y - 1}";
+    <div class="ses-wrap">
+        <partial name="_SessionTree" model="Model.Tree" />
+        <div class="ses-main"><partial name="_SessionPeriod" model="Model.YearView" /></div>
+    </div>
+    return;
+}
+@{
+    var s = Model.Session;
+    var status = s?.Status;
+    ViewData["Title"] = SessionLabels.Title(Model.Y, Model.M);
+    ViewData["Sub"] = Model.Scope.AllBranches ? "Toàn phòng" : "Phân hiệu được giao";
+    var sum = Model.Summary;
+    var first = new DateOnly(Model.Y, Model.M, 1);
+    var last = MonthClose.LastDay(Model.Y, Model.M);
+    var reopened = status == SessionStatus.Closing && Model.Review is not null;
+}
+<div class="ses-wrap">
+    <partial name="_SessionTree" model="Model.Tree" />
+    <div class="ses-main">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                @if (status is { } st) {<span class="tag @SessionLabels.Css(st)">@SessionLabels.Status(st)</span>} else {<span class="tag">Chưa có phiên</span>}
+                @if (reopened) {<span class="tag warn">Đang mở sổ lại</span>}
+                <nav class="ses-weeks" aria-label="Các tuần trong tháng">
+                    @foreach (var w in Model.Weeks) {<a href="/admin/phien-thang/@Model.Y/@Model.M/tuan/@w.Week">Tuần @w.Week</a>}
+                </nav>
+            </div>
+            @if (Model.NextToPrepare is { } nx)
+            {
+                <form method="post" asp-page-handler="Prepare" asp-route-year="@Model.Y" asp-route-month="@Model.M">
+                    <button class="btn btn-primary">Chuẩn bị phiên @nx.Month/@nx.Year</button>
+                </form>
+            }
+            else if (Model.CanManage && status == SessionStatus.Preparing)
+            {
+                <a class="btn btn-primary" href="/admin/phien-thang/@Model.Y/@Model.M/chuan-bi">Tiếp tục chuẩn bị</a>
+            }
+        </div>
+
+        <section class="card-b ses-life mb-3" aria-label="Vòng đời phiên">
+            @{
+                var step = status switch { SessionStatus.Preparing => 0, SessionStatus.Open => 1, SessionStatus.Closing => 2, SessionStatus.Closed => 3, _ => -1 };
+                var steps = new (string Title, string Note)[]
+                {
+                    ("Chuẩn bị", s?.PublishedAtUtc is { } pub ? (s.OpenedById is null ? $"Tự mở {Day(pub)}" : $"Phát hành {Day(pub)}") : "Chưa phát hành"),
+                    ("Đang chạy", status == SessionStatus.Open ? $"Ngày {sum.WorkingDayIndex}/{sum.WorkingDayTotal}" : $"Từ {first:dd/MM}"),
+                    ("Đối chiếu tháng", $"Từ {last.AddDays(1):dd/MM}"),
+                    ("Đã chốt", s?.ClosedAtUtc is { } c ? $"Chốt {Day(c)}" : "Chưa chốt"),
+                };
+            }
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="ses-st @(i < step ? "done" : i == step ? "on" : "")"><i>@(i + 1)</i><b>@steps[i].Title</b><span>@steps[i].Note</span></div>
+            }
+        </section>
+
+        <div class="stats mb-3" aria-label="Chỉ số phiên">
+            <div class="stat"><span>Thời gian đã qua</span><b class="num">@sum.ElapsedPct.ToString("0.#")%</b><small class="muted">@sum.WorkingDayIndex/@sum.WorkingDayTotal ngày làm việc</small></div>
+            <div class="stat"><span>Sản lượng (bao)</span><b class="num">@sum.SoldQty.ToString("N0")</b>@if (sum.PctVsLastYear is { } p) {@MiniChart.Delta(p, "cùng kỳ")} else {<small class="muted">Chưa đủ 1 năm dữ liệu để so cùng kỳ</small>}</div>
+            <div class="stat"><span>Hàng đã nhận (bao)</span><b class="num">@sum.ReceivedQty.ToString("N0")</b><small class="muted">@sum.ReceiptCount phiếu nhận</small></div>
+            <div class="stat"><span>Nhà phân phối có phiếu</span><b class="num">@sum.DistributorCount</b></div>
+        </div>
+
+        <div class="ses-2 mb-3">
+            @if (s is { Directives.Count: > 0 })
+            {
+                <section class="card-b" aria-label="Hướng xử lý">
+                    <h2>Hướng xử lý tháng @Model.M</h2>
+                        @foreach (var d in s.Directives.OrderBy(x => x.Order))
+                        {
+                            var ok = DirectiveMetrics.IsAchieved(d);
+                            <div class="ses-dir">
+                                <span class="ses-n">@d.Order</span>
+                                <div><b>@d.Text</b><span>@Model.OwnerOf(d) · @Model.MetricOf(d)</span></div>
+                                <em class="num">@(d.ActualValue?.ToString("N0") ?? "—")@(d.TargetValue is { } t ? $" / {t:N0}" : "")
+                                    @if (ok == true) {<span class="tag ok">Đạt</span>} else if (ok == false && status == SessionStatus.Closed) {<span class="tag warn">Chưa đạt</span>}</em>
+                            </div>
+                        }
+                </section>
+            }
+            <partial name="_SessionReceipts" model="(Model.Y, Model.M, Model.Receipts, Model.RefreshSeconds)" />
+        </div>
+        @if (s is null or { Directives.Count: 0 }) {<p class="muted small mt-n2 mb-3">Phiên này không có hướng xử lý.</p>}
+
+        @if (Model.Review is { } rv)
+        {
+            <section class="card-b mb-3" aria-label="Tổng kết phiên">
+                <h2>Tổng kết phiên @(reopened ? "(lần chốt trước)" : "")</h2>
+                <div class="stats mb-2">
+                    <div class="stat"><span>Sản lượng (bao)</span><b class="num">@rv.Quantity.ToString("N0")</b></div>
+                    <div class="stat"><span>So cùng kỳ</span><b class="num">@Pct(rv.PctVsLastYear)</b></div>
+                    <div class="stat"><span>So tháng trước</span><b class="num">@Pct(rv.PctVsPrevMonth)</b></div>
+                    <div class="stat"><span>Điểm có đơn</span><b class="num">@rv.OutletsWithOrder.ToString("N0")</b></div>
+                    <div class="stat"><span>Tồn chuyển sang (bao)</span><b class="num">@rv.CarriedOverQty.ToString("N0")</b></div>
+                </div>
+                @if (rv.Directives.Count > 0)
+                {
+                    <ul class="list-unstyled m-0">
+                        @foreach (var d in rv.Directives)
+                        {
+                            <li>@d.Order. @d.Text — @d.Owner: @(d.Actual?.ToString("N0") ?? "—")@(d.Target is { } t ? $" / {t:N0}" : "")
+                                @if (d.Achieved == true) {<span class="tag ok">Đạt</span>} else if (d.Achieved == false) {<span class="tag warn">Chưa đạt</span>}</li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
+        <section class="card-b" aria-label="Hàng theo chuyên viên">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="m-0">Hàng theo chuyên viên trong phiên</h2>
+                <form method="get" role="search"><input type="search" name="q" value="@Model.Q" class="form-control form-control-sm ses-q" placeholder="Tìm chuyên viên, phân hiệu" aria-label="Tìm chuyên viên" /></form>
+            </div>
+            @if (Model.Ledger.Count == 0) {<p class="muted m-0">@(string.IsNullOrWhiteSpace(Model.Q) ? "Chưa có chuyên viên nào có hàng trong phiên này." : "Không có chuyên viên nào khớp.")</p>}
+            else
+            {
+                <div class="table-responsive"><table class="table align-middle m-0 st-table">
+                    <thead><tr><th scope="col">Chuyên viên</th><th scope="col">Phân hiệu</th><th scope="col" class="num">Tồn đầu phiên</th><th scope="col" class="num">Đã nhận</th><th scope="col" class="num">Đã bán</th><th scope="col" class="num">Điều chỉnh</th>
+                        <th scope="col" class="num">Trên tay</th><th scope="col" class="num">So cùng kỳ</th><th scope="col" class="num">Đủ bán</th><th scope="col">Xem đầu tháng</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Ledger)
+                        {
+                            <tr>
+                                <td>@r.RepName</td><td>@r.Branch</td>
+                                <td class="num">@r.Opening.ToString("N0") @if (r.OpeningProvisional) {<span class="tag warn">tạm</span>}</td>
+                                <td class="num">@r.Received.ToString("N0")</td><td class="num">@r.Sold.ToString("N0")</td><td class="num">@r.Adjusted.ToString("N0")</td>
+                                <td class="num"><b>@r.OnHand.ToString("N0")</b></td>
+                                <td class="num">@Pct(r.PctVsLastYear)</td>
+                                <td class="num">@(r.DaysOfCover is { } dc ? $"{dc:0.#} ngày" : "Chưa bán")</td>
+                                <td>@(r.SeenAtUtc is { } seen ? Day(seen) : "Chưa xem")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+        </section>
+        <partial name="_Pager" model='(Model.PageNo, Model.LedgerPages, Model.LedgerTotal, "chuyên viên")' />
+    </div>
+</div>

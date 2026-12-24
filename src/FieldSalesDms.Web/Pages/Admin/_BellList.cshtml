@@ -1,0 +1,8 @@
+@model IReadOnlyList<FieldSalesDms.Web.Services.BellItem>
+@* Danh sách trong chuông thanh trên, tải khi bấm chuông lần đầu *@
+<div class="shp-h"><b>Việc đang chờ</b><small>Gom từ các trang, cập nhật mỗi phút</small></div>
+@foreach (var b in Model)
+{
+    <a class="shn" href="@b.Href"><i style="background:@b.Tone"><partial name="_Icon" model="@b.Icon" /></i><span><b>@b.Title</b>@if (b.Detail.Length > 0) {<small>@b.Detail</small>}</span><em class="num">@b.Count.ToString("N0")</em></a>
+}
+@if (Model.Count == 0) {<p class="shp-e">Không có việc nào đang chờ.</p>}

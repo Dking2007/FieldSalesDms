@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi" spellcheck="false">
+<head>
+    <partial name="_Head" />
+    <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+    <title>@ViewData["Title"] · FieldSales DMS</title>
+</head>
+<body class="auth">
+    <div class="brandbg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="leaves"><i style="left:8%;animation-delay:-2s;animation-duration:14s;--s:1"></i><i style="left:22%;animation-delay:-9s;animation-duration:18s;--s:0.7"></i><i style="left:38%;animation-delay:-5s;animation-duration:16s;--s:1.2"></i><i style="left:55%;animation-delay:-12s;animation-duration:20s;--s:0.8"></i><i style="left:70%;animation-delay:-3s;animation-duration:15s;--s:1"></i><i style="left:84%;animation-delay:-8s;animation-duration:19s;--s:0.6"></i><i style="left:92%;animation-delay:-14s;animation-duration:17s;--s:0.9"></i><i style="left:46%;animation-delay:-16s;animation-duration:22s;--s:0.5"></i></div></div>
+    <main class="auth-card">
+        <div class="auth-brand">
+            <span class="mk"><img src="/img/logo-mark.svg" alt="" width="34" height="42" /></span>
+            <div><b>FieldSales DMS</b><span>Phòng Thị trường</span></div>
+            <p class="auth-tag">Quản lý doanh số<br />&amp; giám sát thị trường</p>
+        </div>
+        @RenderBody()
+    </main>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

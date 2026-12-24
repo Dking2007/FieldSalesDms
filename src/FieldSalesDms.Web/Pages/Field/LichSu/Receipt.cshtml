@@ -1,0 +1,39 @@
+@page "/field/lich-su/nhan/{id:int}"
+@model FieldSalesDms.Web.Pages.Field.LichSu.ReceiptModel
+@inject IClock Clock
+@{
+    var r = Model.R;
+    ViewData["Back"] = "/field/lich-su";
+    ViewData["BackText"] = "Lịch sử";
+    ViewData["Title"] = "Phiếu nhận hàng";
+    ViewData["Sub"] = r.DistributorName;
+}
+<section class="f-card">
+    <dl class="f-dl">
+        <dt>Giờ nhận</dt><dd>@Clock.ToLocal(r.ReceivedAtUtc).ToString("HH:mm, dd/MM/yyyy")</dd>
+        <dt>Kho</dt><dd>@r.WarehouseName</dd>
+        @if (r.DocumentNo is { } no) { <dt>Số chứng từ</dt><dd>@no</dd> }
+    </dl>
+    <ul class="f-lines">
+        @foreach (var (product, qty) in r.Lines) { <li><span>@product</span><b class="num">@qty.ToString("N0") bao</b></li> }
+        <li class="sum"><span>Tổng nhận</span><b class="num">@r.Total.ToString("N0") bao</b></li>
+    </ul>
+    <img class="f-cam-pic mt-2" src="/photos/@r.PhotoId" alt="Ảnh phiếu xuất của nhà phân phối" loading="lazy" />
+</section>
+@if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+@if (!Model.DayClosed)
+{
+    <details class="f-cancel">
+        <summary class="btn btn-outline-danger f-big w-100">Hủy phiếu nhận này</summary>
+        <form method="post" asp-page-handler="Cancel" asp-route-id="@r.Id" class="mt-2">
+            <label class="form-label" for="reason">Lý do hủy</label>
+            <input class="form-control form-control-lg" id="reason" name="reason" maxlength="500" placeholder="Ví dụ: chọn nhầm nhà phân phối" />
+            <button class="btn btn-danger f-big w-100 mt-2">Xác nhận hủy</button>
+        </form>
+    </details>
+}
+else
+{
+    <p class="f-note">@DayCloseService.ClosedMessage(DateOnly.FromDateTime(Clock.ToLocal(r.ReceivedAtUtc)))</p>
+}
+<a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/lich-su">Về Lịch sử</a>

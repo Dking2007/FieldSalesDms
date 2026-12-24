@@ -1,0 +1,21 @@
+@page "/field/thong-bao/{id:int}"
+@model FieldSalesDms.Web.Pages.Field.Notices.DetailModel
+@{
+    ViewData["Back"] = "/field/thong-bao";
+    ViewData["BackText"] = "Thông báo";
+    ViewData["Title"] = "Thông báo";
+}
+@if (TempData["Ok"] is string ok)
+{
+    <p class="f-ok" role="status">@ok</p>
+}
+<article class="f-card f-nt">
+    <partial name="_NoticeBody" model="Model.Notice" />
+</article>
+@if (Model.Notice.RequireAck && !Model.Acknowledged)
+{
+    <form method="post">
+        <button type="submit" class="btn btn-primary f-big f-ack w-100">Đã hiểu</button>
+    </form>
+}
+<a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/thong-bao">Về danh sách thông báo</a>

@@ -1,0 +1,128 @@
+@page "/admin/cuoi-thang/doi-chieu/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.DoiChieuModel
+@inject IClock Clock
+@using FieldSalesDms.Web.Services.Insights
+@{
+    var st = Model.St;
+    ViewData["Title"] = $"Kiểm kê và đối chiếu tháng {st.Month}";
+    ViewData["Sub"] = "Chỉ đối chiếu số bao. Phải còn = tồn đầu + nhận − bán + điều chỉnh; đếm được là số kiểm kê.";
+    var lines = st.Lines.OrderBy(l => l.Product.SortOrder).ThenBy(l => l.Product.Name).ToList();
+    var remaining = lines.Sum(l => Math.Abs(l.Remaining));
+    var look = lines.Select((l, i) => (l.ProductId, i)).ToDictionary(x => x.ProductId, x => x.i);
+    var anyDiff = lines.Any(l => l.Difference != 0);
+    int open = lines.Sum(l => l.Opening), recv = lines.Sum(l => l.Received), sold = lines.Sum(l => l.Sold), adj = lines.Sum(l => l.Adjusted), book = lines.Sum(l => l.BookClosing), got = lines.Sum(l => l.Counted);
+    var top = Math.Max(1, Math.Max(open + recv, Math.Max(book, got)));
+    // Từng bước từ tồn đầu tới đếm được: mỗi cột bắt đầu từ chỗ cột trước dừng
+    (string Name, string Text, int Low, int High, string Color)[] steps =
+    [
+        ("Tồn đầu", open.ToString("N0"), 0, open, "#8FA3C0"), ("Nhận thêm", recv.ToString("N0"), open, open + recv, "#2A55BD"),
+        ("Đã bán", (-sold).ToString("#,##0;−#,##0"), open + recv - sold, open + recv, "#15803D"),
+        ("Điều chỉnh", adj.ToString("+#,##0;−#,##0;0"), Math.Min(open + recv - sold, book), Math.Max(open + recv - sold, book), "#B45309"),
+        ("Phải còn", book.ToString("N0"), 0, book, "#0E2148"), ("Đếm được", got.ToString("N0"), 0, got, got == book ? "#15803D" : "#B91C1C"),
+    ];
+    string Pc(int v) => (Math.Max(0, v) * 100.0 / top).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var (statusText, statusCss) = st.Status switch
+    {
+        SettlementStatus.Draft when remaining > 0 => ("Có chênh lệch", "warn"),
+        SettlementStatus.Draft => ("Chờ gửi ký", "info"),
+        SettlementStatus.WaitingRep => ("Chờ chuyên viên ký", "warn"),
+        SettlementStatus.Signed => ("Đã ký, chờ duyệt", "info"),
+        _ => ("Đã duyệt", "ok"),
+    };
+}
+@section Tabs {<partial name="_Steps" model="Model.Nav" />}
+<div class="st-wrap">
+<partial name="_RepList" model="new SettlementListView(Model.Nav, Model.Rows, [], null, st.Id)" />
+<div id="st-detail">
+@if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+@if (Model.MonthClosed) {<div class="alert alert-secondary py-2">Tháng @Model.Nav.Label đã chốt sổ, số liệu không đổi được.</div>}
+@if (Model.StillValid == false) {<div class="alert alert-warning py-2">Chứng từ của tháng đã đổi sau khi duyệt, số dưới đây không còn khớp. Chưa chốt sổ được tới khi xử lý.</div>}
+<section class="card-b p-3 mb-3">
+    <div class="d-flex flex-wrap gap-3 align-items-center justify-content-between">
+        <div>
+            <h2 class="m-0">@st.Rep.FullName, @st.Rep.Branch?.Name</h2>
+            <p class="muted m-0">Doanh thu @st.TotalRevenue.ToString("N0") đ · @st.VisitCount phiếu đơn · @st.ReceiptCount phiếu nhận</p>
+        </div>
+        <span class="tag @statusCss">@statusText</span>
+    </div>
+    <div class="st-flow" role="img" aria-label="@string.Join(", ", steps.Select(x => x.Name + " " + x.Text))">
+        @foreach (var x in steps) {<div data-tt="@x.Name|@x.Text bao"><b class="num">@x.Text</b><span><i style="bottom:@Pc(x.Low)%;height:@Pc(x.High - x.Low)%;background:@x.Color"></i></span><small>@x.Name</small></div>}
+    </div>
+    <div class="table-responsive mt-2">
+        <table class="table align-middle m-0 st-table">
+            <thead>
+                <tr><th scope="col">Sản phẩm</th><th scope="col" class="num">Tồn đầu@(st.IsProvisionalOpening ? " (tạm)" : "")</th><th scope="col" class="num">Nhận</th><th scope="col" class="num">Bán</th><th scope="col" class="num">Điều chỉnh</th>
+                    <th scope="col" class="num">Phải còn</th><th scope="col" class="num">Đếm được</th><th scope="col" class="num">Lệch</th><th scope="col" class="num">Đã điều chỉnh</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var (l, li) in lines.Select((l, li) => (l, li)))
+                {
+                    <tr class="@(l.Difference != 0 ? "diff" : "")">
+                        <td><span class="st-p">@Html.Raw(ProductLook.Pack(l.Product.Name, look.GetValueOrDefault(l.ProductId), 34))<b>@l.Product.Name</b></span></td>
+                        <td class="num">@l.Opening.ToString("N0")</td><td class="num">@l.Received.ToString("N0")</td><td class="num">@l.Sold.ToString("N0")</td>
+                        <td class="num">@l.Adjusted.ToString("+#,##0;−#,##0;0")</td><td class="num">@l.BookClosing.ToString("N0")</td><td class="num">@l.Counted.ToString("N0")</td>
+                        <td class="num">@if (l.Difference == 0) {<span class="st-ok">Khớp</span>} else {<b class="text-danger">@l.Difference.ToString("+#,##0;−#,##0")</b>}</td>
+                        <td class="num">@l.Corrected.ToString("+#,##0;−#,##0;0")</td>
+                    </tr>
+                }
+                @if (lines.Count == 0) {<tr><td colspan="9" class="muted">Tháng này chuyên viên không có hàng.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    @if (st.IsProvisionalOpening) {<p class="muted small mt-2 mb-0">Tồn đầu kỳ là tạm vì đối chiếu tháng trước chưa duyệt.</p>}
+</section>
+
+<div class="row g-3">
+    <section class="col-lg-6">
+        <div class="card-b p-3 h-100">
+            <h2 class="h6">Giải trình chênh lệch</h2>
+            @if (Model.CanManage && st.Status != SettlementStatus.Approved)
+            {
+                <form method="post" asp-page-handler="Explain" asp-route-id="@st.Id">
+                    <label class="visually-hidden" for="gt">Giải trình</label>
+                    <textarea id="gt" name="giaiTrinh" class="form-control" rows="3" maxlength="1000" placeholder="Ghi lại lời chuyên viên giải trình, ví dụ: 2 bao rách vỏ khi đi mưa">@st.Explanation</textarea>
+                    <div class="text-end mt-2"><button class="btn btn-outline-primary">Lưu giải trình</button></div>
+                </form>
+            }
+            else {<p class="m-0">@(st.Explanation ?? "Chưa có giải trình.")</p>}
+        </div>
+    </section>
+    <section class="col-lg-6">
+        <div class="card-b p-3 h-100">
+            <h2 class="h6">Việc tiếp theo</h2>
+            @if (st.RepSignedAtUtc is { } signed) {<p class="mb-2">Chuyên viên đã ký lúc @Clock.ToLocal(signed).ToString("HH:mm dd/MM").</p>}
+            @if (st.ApprovedAtUtc is { } ok) {<p class="mb-2">Đã duyệt lúc @Clock.ToLocal(ok).ToString("HH:mm dd/MM"). Số này chuyển thành tồn đầu tháng sau.</p>}
+            @if (Model.CanManage)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @if (st.Status == SettlementStatus.Draft)
+                    {
+                        @if (remaining > 0)
+                        {
+                            <form method="post" asp-page-handler="Correct" asp-route-id="@st.Id"><button class="btn btn-primary">Lập điều chỉnh</button></form>
+                        }
+                        @if (anyDiff)
+                        {
+                            <form method="post" asp-page-handler="Request" asp-route-id="@st.Id" class="d-flex gap-2">
+                                <input name="loiNhan" class="form-control" style="min-width:230px" maxlength="500" placeholder="Lời nhắn (không bắt buộc)" aria-label="Lời nhắn yêu cầu giải trình" />
+                                <button class="btn btn-outline-primary text-nowrap">Yêu cầu giải trình</button>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="Send" asp-route-id="@st.Id"><button class="btn @(remaining == 0 ? "btn-primary" : "btn-outline-secondary")">Gửi chuyên viên ký</button></form>
+                    }
+                    else if (st.Status == SettlementStatus.WaitingRep) {<p class="muted m-0">Đang chờ chuyên viên ký trên điện thoại (màn Kiểm kê).</p>}
+                    else if (st.Status == SettlementStatus.Signed)
+                    {
+                        <form method="post" asp-page-handler="Approve" asp-route-id="@st.Id"><button class="btn btn-primary">Duyệt</button></form>
+                    }
+                </div>
+            }
+            <div class="d-flex gap-2 mt-3">
+                <a class="btn btn-outline-secondary" href="/admin/cuoi-thang/doi-chieu/@st.Id?handler=Excel">Xuất Excel</a>
+                <button type="button" class="btn btn-outline-secondary" data-print>In</button>
+            </div>
+        </div>
+    </section>
+</div>
+</div>
+</div>

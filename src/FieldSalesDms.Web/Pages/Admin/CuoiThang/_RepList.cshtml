@@ -1,0 +1,28 @@
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.SettlementListView
+@{ var rows = Model.Rows; var approved = rows.Count(r => r.Status == SettlementStatus.Approved); }
+<section class="card-b st-list">
+    <div class="st-lh"><h2>Chuyên viên</h2>
+        @if (Model.Branches.Count > 1)
+        {
+            <form method="get" action="/admin/cuoi-thang">
+                <input type="hidden" name="thang" value="@Model.Nav.Key" />
+                <select name="phanHieu" class="form-select form-select-sm" aria-label="Phân hiệu" data-autosubmit>
+                    <option value="">Tất cả phân hiệu</option>
+                    @foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option>}
+                </select>
+                <noscript><button class="btn btn-sm btn-outline-primary">Xem</button></noscript>
+            </form>
+        }
+    </div>
+    <div class="st-prog" role="img" aria-label="@approved / @rows.Count đối chiếu đã duyệt"><i style="width:@(rows.Count == 0 ? 0 : approved * 100 / rows.Count)%"></i></div>
+    @foreach (var r in rows)
+    {
+        var (text, css) = r.Label;
+        var color = css switch { "ok" => "#15803D", "bad" => "#B91C1C", "warn" => "#B45309", _ => "#2A55BD" };
+        <a class="st-rep @(r.SettlementId is { } id && id == Model.Current ? "on" : "")" href="@(r.SettlementId is { } sid ? "/admin/cuoi-thang/doi-chieu/" + sid : null)">
+            <i class="ava" style="--c:@color" aria-hidden="true">@TeamMember.InitialsOf(r.RepName)</i>
+            <span><b>@r.RepName</b><small>@text@(r.CountLate ? ", kiểm kê nộp trễ" : "")</small></span>
+            @if (r.DifferenceAbs > 0) {<em class="num">lệch @r.DifferenceAbs.ToString("N0")</em>}
+        </a>
+    }
+</section>

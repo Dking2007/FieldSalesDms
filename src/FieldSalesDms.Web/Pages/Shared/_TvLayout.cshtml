@@ -1,0 +1,13 @@
+@* Trình chiếu TV (BR-198): toàn màn hình, nền sáng, chữ đọc được từ 3 m, không có menu. *@
+<!DOCTYPE html>
+<html lang="vi" spellcheck="false">
+<head>
+    <partial name="_Head" />
+    <title>@ViewData["Title"] · FieldSales DMS</title>
+</head>
+<body class="tv">
+    @RenderBody()
+    <script src="~/lib/htmx/dist/htmx.min.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

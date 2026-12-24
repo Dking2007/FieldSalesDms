@@ -1,0 +1,9 @@
+sha384-fECtygcYnEz8ByOuPD+RHnE99jc4IjzdYKyFtRjfyrX6f128oLhcf+gltKwOXsuy  be-vietnam-pro/400.css
+sha384-+KBBy2X9d0DKtfNEwwCmfGITI0kYdYEZ8Zb/nvCTOBlRLi1jnCIYmcwIXURTwzjz  be-vietnam-pro/600.css
+sha384-IRUu+AGBg3+2KEmOfNOfNGlsXhgSQy9Jzm8uraZTloFx3ybT7o0oKR0DDCLxZTV+  be-vietnam-pro/700.css
+sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB  bootstrap/dist/css/bootstrap.min.css
+sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI  bootstrap/dist/js/bootstrap.bundle.min.js
+sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ  chartjs/dist/chart.umd.min.js
+sha384-/TgkGk7p307TH7EXJDuUlgG3Ce1UVolAOFopFekQkkXihi5u/6OCvVKyz1W+idaz  htmx/dist/htmx.min.js
+sha384-Eg+NzzpxiHf8n8FR0ootH/p/s0a33ljAFe4AqhcVbsQfR/WmVsHNIR1Uh37E0omq  leaflet/dist/leaflet.css
+sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH  leaflet/dist/leaflet.js

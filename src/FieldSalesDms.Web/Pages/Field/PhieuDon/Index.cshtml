@@ -1,0 +1,36 @@
+@page "/field/phieu-don"
+@model FieldSalesDms.Web.Pages.Field.PhieuDon.IndexModel
+@{
+    ViewData["Title"] = "Phiếu đơn";
+    ViewData["Sub"] = "Chọn điểm bán";
+}
+<form method="get" role="search" class="f-find">
+    <input class="form-control f-search" type="search" name="q" value="@Model.Q" placeholder="Tên, chủ, số điện thoại, không cần dấu" aria-label="Tìm điểm bán" autocomplete="off" />
+    <button class="btn btn-primary f-big">Tìm</button>
+</form>
+@if (!string.IsNullOrWhiteSpace(Model.Q))
+{
+    <h2 class="f-lb">Kết quả tìm "@Model.Q"</h2>
+    @if (Model.Found.Count == 0)
+    {
+        <p class="f-card muted">Không thấy điểm bán nào. Thử gõ ít chữ hơn, hoặc thêm điểm bán mới.</p>
+    }
+    else
+    {
+        <ul class="f-list">
+            @foreach (var o in Model.Found)
+            {
+                <li><a class="f-row" href="@FieldLinks.NewVisit(o.Id)"><partial name="/Pages/Field/_OutletThumb.cshtml" model="o.FrontPhotoId" /><span class="f-list-t"><b>@o.Name</b><small>@(string.IsNullOrWhiteSpace(o.Address) ? o.Commune.Name : o.Address)@(o.Phone is { } p ? " · " + PhoneNumber.Format(p) : "")</small></span></a></li>
+            }
+        </ul>
+    }
+}
+else
+{
+    <h2 class="f-lb">Nên ghé hôm nay</h2>
+    <div id="today" data-geo-load="/field?handler=List" aria-live="polite"><partial name="/Pages/Field/_TodayList.cshtml" model="Model.Today" /></div>
+}
+<a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/diem-ban/moi"><partial name="_Icon" model="@("userplus")" /> Thêm điểm bán mới</a>
+@section Scripts {
+    <script src="~/js/geo.js" asp-append-version="true"></script>
+}

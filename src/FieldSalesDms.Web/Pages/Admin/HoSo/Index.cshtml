@@ -1,0 +1,55 @@
+@page "/admin/ho-so"
+@model FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel
+@{
+    ViewData["Title"] = "Hồ sơ cần xử lý";
+    ViewData["Sub"] = "Chứng từ còn thiếu trong kỳ, yêu cầu bổ sung đã gửi và việc quá hạn.";
+}
+@section Tabs {
+    <nav class="subnav" aria-label="Các tab của trang">
+        @foreach (var t in FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel.Tabs)
+        {
+            <a href="@Model.Link(t.Slug, clearRep: true, clearLevel: true, clearIssue: true)" aria-current="@(t.Slug == Model.Current ? "page" : null)">@t.Title</a>
+        }
+    </nav>
+}
+<div id="hs">
+    @if (Model.Done is { } done) {<div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>}
+    @if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+
+    <div class="stats mb-3" aria-label="Tóm tắt">
+        <a class="stat" href="@Model.Link("thieu", level: "thieu", clearRep: true, clearIssue: true)"><span>Còn thiếu</span><b class="num @(Model.MissingCount > 0 ? "text-danger" : "")">@Model.MissingCount.ToString("N0")</b></a>
+        <a class="stat" href="@Model.Link("thieu", level: "xem-lai", clearRep: true, clearIssue: true)"><span>Cần xem lại</span><b class="num">@Model.ReviewCount.ToString("N0")</b></a>
+        <a class="stat" href="@Model.Link("da-yeu-cau", filter: "tat-ca")"><span>Đã yêu cầu, chưa xong</span><b class="num">@Model.RequestedCount.ToString("N0")</b></a>
+        <a class="stat" href="@Model.Link("qua-han")"><span>Quá hạn</span><b class="num @(Model.OverdueCount > 0 ? "text-danger" : "")">@Model.OverdueCount.ToString("N0")</b></a>
+    </div>
+
+    <partial name="_BranchFilter" model='new BranchChips(Model.Branches.Select(b => (b.Id, b.Name)).ToList(), Model.BranchId, Drop: ["nguoi", "loai", "muc"])' />
+
+    @switch (Model.Current)
+    {
+        case "thieu": <partial name="_IssueGrid" model="Model" /> break;
+        case "phan-hieu": <partial name="_BranchSummary" model="Model" /> break;
+        default:
+            <div class="rv">
+                <section class="card-b rv-list" aria-label="Yêu cầu bổ sung">
+                    @if (Model.Current == "da-yeu-cau")
+                    {
+                        <nav class="chips mb-2" aria-label="Lọc yêu cầu">
+                            @foreach (var (slug, title) in new[] { ("cho", "Đang chờ"), ("da-bo-sung", "Đã bổ sung"), ("da-dong", "Đã đóng"), ("tat-ca", "Tất cả") })
+                            {
+                                <a href="@Model.Link(filter: slug)" aria-current="@((Model.Filter ?? "cho") == slug ? "true" : null)">@title</a>
+                            }
+                        </nav>
+                    }
+                    else {<h2>Quá hạn, @Model.Requests.Count yêu cầu</h2>}
+                    @if (Model.Requests.Count == 0) {<p class="muted m-2">Không có yêu cầu nào.</p>}
+                    @foreach (var r in Model.Requests) {<partial name="_RequestRow" model="(Model, r)" />}
+                </section>
+                <section class="card-b" aria-live="polite">
+                    @if (Model.Selected is { } sel) {<partial name="_RequestDetail" model="sel" />}
+                    else {<p class="muted m-0">Chọn một yêu cầu bên trái để xem phần chuyên viên đã bổ sung.</p>}
+                </section>
+            </div>
+            break;
+    }
+</div>

@@ -1,0 +1,41 @@
+@page "/field/diem-ban"
+@model FieldSalesDms.Web.Pages.Field.DiemBan.IndexModel
+@{
+    ViewData["Title"] = "Điểm bán";
+    ViewData["Sub"] = "Điểm bán của tôi";
+    var f = string.IsNullOrWhiteSpace(Model.Q) ? Model.Filter ?? "nen-ghe" : "";
+}
+<form method="get" role="search" class="f-find">
+    <input class="form-control f-search" type="search" name="q" value="@Model.Q" placeholder="Tên, chủ, số điện thoại, không cần dấu" aria-label="Tìm điểm bán" autocomplete="off" />
+    <button class="btn btn-primary f-big">Tìm</button>
+</form>
+<nav class="f-switch f-switch3" aria-label="Lọc điểm bán">
+    <a href="/field/diem-ban" aria-current="@(f == "nen-ghe" ? "page" : null)">Nên ghé</a>
+    <a href="/field/diem-ban?loc=gan" aria-current="@(f == "gan" ? "page" : null)">Gần tôi</a>
+    <a href="/field/diem-ban?loc=tat-ca" aria-current="@(f == "tat-ca" ? "page" : null)">Tất cả</a>
+</nav>
+<a class="btn btn-outline-primary f-big w-100 mb-2" href="/field/diem-ban/moi"><partial name="_Icon" model="@("userplus")" /> Thêm điểm bán</a>
+@if (f == "gan")
+{
+    <div data-geo-load="/field/diem-ban?handler=Near" data-geo-always aria-live="polite"><p class="f-card muted">Đang lấy vị trí…</p></div>
+}
+else if (f == "nen-ghe")
+{
+    <partial name="/Pages/Field/_TodayList.cshtml" model="Model.Today" />
+}
+else if (Model.Rows.Count == 0)
+{
+    <p class="f-card muted">Không thấy điểm bán nào.</p>
+}
+else
+{
+    <ul class="f-list">
+        @foreach (var o in Model.Rows)
+        {
+            <li><a class="f-row" href="/field/diem-ban/@o.Id"><partial name="/Pages/Field/_OutletThumb.cshtml" model="o.PhotoId" /><span class="f-list-t"><b>@o.Name</b><small>@o.Sub</small></span>@if (o.Unverified) { <span class="tag warn">Chờ xác minh</span> }</a></li>
+        }
+    </ul>
+}
+@section Scripts {
+    @if (f == "gan") { <script src="~/js/geo.js" asp-append-version="true"></script> }
+}

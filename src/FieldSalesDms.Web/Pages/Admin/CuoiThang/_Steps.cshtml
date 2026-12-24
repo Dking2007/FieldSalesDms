@@ -1,0 +1,14 @@
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.MonthEndNav
+@using FieldSalesDms.Web.Pages.Admin.CuoiThang
+<nav class="subnav me-steps" aria-label="Các bước cuối tháng @Model.Label">
+    @for (var i = 0; i < MonthEndNav.Steps.Length; i++)
+    {
+        var (title, href) = MonthEndNav.Steps[i];
+        <a href="@href?thang=@Model.Key" aria-current="@(i + 1 == Model.Step || (Model.Step == 1 && i == 1) ? "step" : null)"><b>@(i + 1)</b> @title</a>
+    }
+    <form method="get" class="ms-auto d-flex gap-2 align-items-center">
+        <label for="me-month" class="muted small">Tháng</label>
+        <input id="me-month" type="month" name="thang" value="@Model.Key" class="form-control form-control-sm" data-autosubmit />
+        <noscript><button class="btn btn-sm btn-outline-primary">Xem</button></noscript>
+    </form>
+</nav>

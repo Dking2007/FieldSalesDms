@@ -1,0 +1,58 @@
+@page "/admin/truc-tiep/trinh-chieu"
+@model FieldSalesDms.Web.Pages.Admin.Live.TvModel
+@{
+    Layout = "_TvLayout";
+    ViewData["Title"] = "Trình chiếu trực tiếp";
+    var cur = Model.Live.Scope.BranchId;
+    var curName = cur is { } c ? Model.Branches.FirstOrDefault(b => b.Id == c).Name : null;
+}
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/tv.css" asp-append-version="true" />
+    <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/map-kit.js" asp-append-version="true"></script>
+    <script src="~/js/tv.js" asp-append-version="true"></script>
+}
+<div class="tvw" data-journey="/admin/truc-tiep/trinh-chieu?handler=Journey&rep=">
+    <header class="tv-top">
+        <span class="tv-live"><i></i>Trực tiếp</span>
+        <h1>Phòng Thị trường<span>@Model.Clock.ToLocal(Model.Clock.UtcNow).ToString("dddd, dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) · @(curName ?? (Model.Branches.Count > 1 ? "Toàn phòng" : Model.Branches.FirstOrDefault().Name))</span></h1>
+        <b class="tv-clock num" data-clock>@Model.Clock.ToLocal(Model.Clock.UtcNow).ToString("HH:mm")</b>
+        <div class="tv-acts">
+            <button type="button" class="btn btn-outline-secondary" data-pause aria-pressed="false"><partial name="_Icon" model="@("pause")" /><span>Tạm dừng</span></button>
+            <button type="button" class="btn btn-outline-secondary" data-full><partial name="_Icon" model="@("max")" />Toàn màn hình</button>
+            <a class="btn btn-dark tv-exit" href="/admin/truc-tiep@(Model.Query == "" ? "" : "?" + Model.Query)" data-exit><partial name="_Icon" model="@("x")" />Thoát</a>
+        </div>
+    </header>
+    <div class="tv-main">
+        <div id="tv-data" hx-get="/admin/truc-tiep/trinh-chieu?handler=Panel@(Model.Query == "" ? "" : "&" + Model.Query)" hx-trigger="every @(Model.Live.RefreshSeconds)s" hx-swap="innerHTML">
+            <partial name="_TvData" model="Model" />
+        </div>
+        <section class="tv-map">
+            @if (Model.Branches.Count > 1)
+            {
+                <nav class="tv-br-chips" aria-label="Chọn phân hiệu">
+                    <a href="/admin/truc-tiep/trinh-chieu?ph=" aria-current="@(cur is null ? "true" : null)">Toàn phòng</a>
+                    @foreach (var b in Model.Branches) {<a href="/admin/truc-tiep/trinh-chieu?ph=@b.Id" aria-current="@(cur == b.Id ? "true" : null)">@b.Name</a>}
+                </nav>
+            }
+            <div id="tvmap" data-street="@Model.Tiles.StreetUrl" data-street-attr="@Model.Tiles.StreetAttribution" data-sat="@Model.Tiles.SatelliteUrl" data-sat-attr="@Model.Tiles.SatelliteAttribution">
+                <div class="omap-off">Chưa tải được bản đồ nền.</div>
+            </div>
+            <div class="tv-tools">
+                <div class="tv-seg" role="group" aria-label="Nền bản đồ"><button type="button" data-base="diu" aria-pressed="true">Nền dịu</button><button type="button" data-base="toi" aria-pressed="false">Nền tối</button>@if (!string.IsNullOrEmpty(Model.Tiles.SatelliteUrl)) {<button type="button" data-base="vetinh" aria-pressed="false">Vệ tinh</button>}</div>
+                <div class="tv-lys">
+                    <button type="button" class="tv-lyh" data-lyh aria-expanded="true"><partial name="_Icon" model="@("layers")" />Lớp bản đồ<partial name="_Icon" model="@("chev")" /></button>
+                    <button type="button" data-ly="ev" aria-pressed="true"><i class="tv-ti ev"></i>Điểm bán hôm nay<small>phóng to để xem</small></button>
+                    <button type="button" data-ly="npp" aria-pressed="true"><i class="tv-ti npp"></i>Nhà phân phối</button>
+                    <button type="button" data-ly="rep" aria-pressed="true"><i class="tv-ti rep"></i>Chuyên viên<small>phóng to để xem</small></button>
+                    <button type="button" data-ly="br" aria-pressed="true"><i class="tv-ti br"></i>Phân hiệu</button>
+                </div>
+                <div class="tv-seg" role="group" aria-label="Cách xem"><button type="button" data-follow aria-pressed="false"><partial name="_Icon" model="@("pin")" />Bay theo việc mới</button><button type="button" data-fit><partial name="_Icon" model="@("max")" />Toàn cảnh</button></div>
+            </div>
+            <div class="tv-lgd"><span><i class="sold"></i>Bán</span><span><i class="nosale"></i>Không bán</span><span><i class="recv"></i>Nhập hàng</span><span><i class="new"></i>Điểm mới</span><span class="tv-kb">Space tạm dừng · 1–5 đổi bảng · F toàn cảnh · Esc thoát</span></div>
+            <div class="tv-toast" role="status" aria-live="polite"></div>
+            <p class="tv-note" data-jnote hidden>Hành trình hôm nay: thứ tự các điểm đã đến, không phải đường đi thật.</p>
+        </section>
+    </div>
+</div>

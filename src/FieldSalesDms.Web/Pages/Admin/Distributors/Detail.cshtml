@@ -1,0 +1,91 @@
+@page "/admin/distributors/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Distributors.DetailModel
+@{
+    var d = Model.Distributor; var i = Model.Input!;
+    ViewData["Title"] = d?.Name ?? "Đăng ký nhà phân phối";
+    string? Err(string f) => ViewData.ModelState.TryGetValue(f, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Nhà phân phối", "/admin/distributors"), ((string)ViewData["Title"]!, null) }; }
+@if (Model.ActionError is not null) {<div class="alert alert-danger" role="alert">@Model.ActionError</div>}
+<div class="split">
+    <form method="post" action="/admin/distributors/@(d is null ? "new" : d.Id.ToString())" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <fieldset class="stack" disabled="@(!Model.CanEdit)">
+            <section class="card-b">
+                <h2>Thông tin</h2>
+                <div class="text-danger" role="alert">@Html.ValidationSummary(true)</div>
+                <div class="row g-3">
+                    <div class="col-sm-7"><label class="form-label" for="d-n">Tên nhà phân phối</label><input id="d-n" name="Input.Name" value="@i.Name" class="form-control" maxlength="100" /><span class="text-danger small">@Err("Input.Name")</span></div>
+                    <div class="col-sm-5"><label class="form-label" for="d-b">Phân hiệu</label><select id="d-b" name="Input.BranchId" class="form-select"><option value="0">Chọn phân hiệu</option>@foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(b.Id == i.BranchId)">@b.Name</option>}</select><span class="text-danger small">@Err("Input.BranchId")</span></div>
+                    <div class="col-sm-7"><label class="form-label" for="d-c">Người liên hệ</label><input id="d-c" name="Input.ContactName" value="@i.ContactName" class="form-control" maxlength="100" /></div>
+                    <div class="col-sm-5"><label class="form-label" for="d-p">Điện thoại</label><input id="d-p" name="Input.Phone" value="@i.Phone" class="form-control" inputmode="tel" maxlength="20" /><span class="text-danger small">@Err("Input.Phone")</span></div>
+                    <div class="col-12"><label class="form-label" for="d-a">Địa chỉ kho</label><input id="d-a" name="Input.Address" value="@i.Address" class="form-control" maxlength="300" /></div>
+                    <div class="col-12"><label class="form-label" for="d-o">Ghi chú</label><input id="d-o" name="Input.Note" value="@i.Note" class="form-control" maxlength="500" /></div>
+                </div>
+            </section>
+            <section class="card-b">
+                <h2>Giấy phép kinh doanh</h2>
+                <div class="row g-3">
+                    <div class="col-sm-6"><label class="form-label" for="d-l">Số giấy phép</label><input id="d-l" name="Input.LicenseNo" value="@i.LicenseNo" class="form-control" maxlength="50" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="d-e">Hết hạn ngày</label><input id="d-e" type="date" name="Input.LicenseExpiresOn" value="@(i.LicenseExpiresOn?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+                    <div class="col-12"><label class="form-label" for="d-i">Ảnh giấy phép @if (d?.LicensePhotoPath is not null) {<a href="/uploads/@d.LicensePhotoPath" target="_blank" rel="noopener">Xem ảnh đang lưu</a>}</label><input id="d-i" type="file" name="image" accept="image/jpeg,image/png,image/webp" class="form-control" /><span class="text-danger small">@Err("image")</span></div>
+                </div>
+            </section>
+            <section class="card-b"><h2>Vị trí kho</h2><partial name="_LatLngPicker" model="Model.Pin" /></section>
+            @if (Model.CanEdit) {<div class="text-end"><a class="btn btn-link" href="/admin/distributors">Thôi</a><button class="btn btn-primary">Lưu hồ sơ</button></div>}
+        </fieldset>
+        @if (d is null) {<p class="muted">Hồ sơ mới ở trạng thái Đang đăng ký. Chuyên viên chỉ chọn được sau khi bạn duyệt.</p>}
+    </form>
+    @if (d is not null)
+    {
+        <div class="stack">
+            <section class="card-b">
+                <h2>Trạng thái <span class="tag @(d.Status switch { DistributorStatus.Active => "ok", DistributorStatus.Registering => "info", DistributorStatus.Suspended => "warn", _ => "" })">@Labels.Of(d.Status)</span></h2>
+                @if (Model.CanEdit && DistributorService.NextOf(d.Status).Any())
+                {
+                    <form method="post" asp-page-handler="Status" asp-route-id="@d.Id">
+                        <label class="form-label" for="d-r">@(d.Status == DistributorStatus.Registering ? "Ghi chú duyệt" : "Lý do")</label>
+                        <input id="d-r" name="reason" class="form-control mb-2" maxlength="500" />
+                        <div class="d-flex gap-2">@foreach (var to in DistributorService.NextOf(d.Status)) {<button name="to" value="@to" class="btn @(to == DistributorStatus.Active ? "btn-primary" : "btn-outline-primary")">@(to switch { DistributorStatus.Active when d.Status == DistributorStatus.Registering => "Duyệt", DistributorStatus.Active => "Cho hoạt động lại", DistributorStatus.Suspended => "Tạm ngừng", _ => "Ngừng hẳn" })</button>}</div>
+                    </form>
+                }
+            </section>
+            <section class="card-b"><h2>Sổ hàng</h2><partial name="Distributors/_LedgerPanel" model="Model.Ledger!" />@if (d.Status == DistributorStatus.Active) {<a href="/admin/distributors/entries?npp=@d.Id">Ghi số công ty xuất, bán ra</a>}</section>
+            <section class="card-b">
+                <h2>Kho</h2>
+                @foreach (var w in d.Warehouses.OrderByDescending(w => w.IsActive).ThenBy(w => w.Id))
+                {
+                    <details class="wh"><summary><b>@w.Name</b> @if (!w.IsActive) {<span class="tag">Ngưng dùng</span>}<small class="muted d-block">@(w.Address ?? "Chưa có địa chỉ")</small></summary>
+                        @if (Model.CanEdit)
+                        {
+                            <form method="post" asp-page-handler="Warehouse" asp-route-id="@d.Id" class="stack" style="gap:8px">
+                                <input type="hidden" name="warehouseId" value="@w.Id" /><input name="name" value="@w.Name" class="form-control" maxlength="100" aria-label="Tên kho" /><input name="address" value="@w.Address" class="form-control" maxlength="300" placeholder="Địa chỉ" aria-label="Địa chỉ kho" />
+                                <label class="form-check"><input type="checkbox" name="active" value="true" checked="@w.IsActive" class="form-check-input" /> Đang dùng</label><button class="btn btn-sm btn-outline-primary">Lưu kho</button>
+                            </form>
+                        }
+                    </details>
+                }
+                @if (Model.CanEdit)
+                {
+                    <details class="wh"><summary>Thêm kho</summary>
+                        <form method="post" asp-page-handler="Warehouse" asp-route-id="@d.Id" class="stack" style="gap:8px"><input type="hidden" name="active" value="true" /><input name="name" class="form-control" maxlength="100" placeholder="Tên kho" aria-label="Tên kho mới" required /><input name="address" class="form-control" maxlength="300" placeholder="Địa chỉ" aria-label="Địa chỉ kho mới" /><button class="btn btn-sm btn-outline-primary">Thêm kho</button></form>
+                    </details>
+                }
+            </section>
+            <section class="card-b">
+                <h2>Tồn đầu</h2>
+                @foreach (var g in Model.Openings.GroupBy(x => x.AsOf)) {<p class="mb-1"><b class="num">@g.Key.ToString("dd/MM/yyyy")</b>: @string.Join(", ", g.Select(x => $"{x.Product.ShortName} {x.Quantity:N0}"))</p>}
+                @if (Model.CanEdit)
+                {
+                    <details class="wh"><summary>Nhập số kiểm kho</summary>
+                        <form method="post" asp-page-handler="Opening" asp-route-id="@d.Id">
+                            <label class="form-label" for="d-s">Số bao còn cuối ngày</label><input id="d-s" type="date" name="asOf" class="form-control mb-2" required />
+                            <div class="rowedit">@foreach (var p in Model.Products) {<label><span>@p.ShortName</span><input name="quantities[@p.Id]" class="form-control text-end" inputmode="numeric" /></label>}</div>
+                            <button class="btn btn-sm btn-outline-primary mt-2">Lưu tồn đầu</button>
+                        </form>
+                    </details>
+                }
+            </section>
+        </div>
+    }
+</div>

@@ -1,0 +1,7 @@
+@page
+@model ErrorModel
+@{ Layout = "_AuthLayout"; ViewData["Title"] = Model.Title; }
+<h1>@Model.Title</h1>
+<p class="muted">@Model.Hint</p>
+@if (Model.ShowRequestId) {<p><code>@Model.RequestId</code></p>}
+<a class="btn btn-primary btn-lg w-100" href="/">Về trang chính</a>

@@ -1,0 +1,8 @@
+@model FieldSalesDms.Web.Pages.Admin.Goods.IndexModel
+<div id="feed-poll" hx-get="/admin/hang-hoa?handler=Feed&after=@Model.After&phanHieu=@BranchFilter.Arg(Model.BranchId)" hx-trigger="every @(Model.RefreshSeconds)s" hx-swap="outerHTML"></div>
+@if (Model.Feed.Count > 0)
+{
+    <div hx-swap-oob="afterbegin:#feed-list">
+        <partial name="_FeedItems" model="Model.Feed" />
+    </div>
+}

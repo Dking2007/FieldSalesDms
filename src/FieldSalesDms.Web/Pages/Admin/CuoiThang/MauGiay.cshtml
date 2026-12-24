@@ -1,0 +1,121 @@
+@page "/admin/cuoi-thang/mau-giay"
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.MauGiayModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = $"Báo cáo theo mẫu giấy tháng {Model.Nav.Month}";
+    ViewData["Sub"] = "Hai mẫu quen thuộc tự điền từ phiếu đơn. In ra ký, đóng dấu rồi tải ảnh bản có dấu lên.";
+    var signedCount = Model.Reps.Count(r => r.Sales is not null);
+    var sales = Model.Sales;
+    var list = Model.Customers;
+    var q = $"thang={Model.Nav.Key}&nguoi={Model.RepId}";
+}
+@section Tabs {<partial name="_Steps" model="Model.Nav" />}
+<div class="stats mb-3 no-print" aria-label="Tóm tắt">
+    <div class="stat"><span>Đã có bản dấu</span><b class="num">@signedCount / @Model.Reps.Count người</b></div>
+</div>
+@if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+<div class="rv">
+    <section class="card-b rv-list no-print" aria-label="Chuyên viên">
+        <h2>Chuyên viên</h2>
+        @if (Model.Reps.Count == 0) {<p class="muted m-2">Không có chuyên viên nào trong tháng này.</p>}
+        @foreach (var r in Model.Reps)
+        {
+            <a class="rv-item @(r.RepId == Model.RepId ? "on" : "")" href="?thang=@Model.Nav.Key&nguoi=@r.RepId">
+                <span class="who-av"><partial name="_Avatar" model="@((r.RepName, r.Sales is not null ? "ok" : "mute"))" /><span><strong>@r.RepName</strong><small>@(r.Sales is not null ? "Đã có bản dấu" : "Chưa có bản dấu") · @r.BranchName</small></span></span>
+            </a>
+        }
+    </section>
+    @if (sales is not null && list is not null)
+    {
+        <div>
+            <section class="card-b p-3 mb-3" aria-label="Báo cáo bán hàng tháng">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+                    <h2 class="h5 m-0">Báo cáo bán hàng tháng: @sales.Rep.Name</h2>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-outline-primary" href="?handler=Excel&loai=ban-hang&@q">Xuất Excel</a>
+                        <button type="button" class="btn btn-outline-secondary" data-print>In</button>
+                    </div>
+                </div>
+                <div class="paper">
+                <partial name="_PaperHead" model="@((Model.SalesTemplate, sales.CompanyName, sales.Rep.Name, sales.Rep.AreaText, sales.Year, sales.Month))" />
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle m-0 st-table">
+                        <thead><tr><th scope="col">Ngày</th><th scope="col">Khu vực bán hàng</th><th scope="col" class="num">Điểm rải</th><th scope="col" class="num">Lượt ghé</th>
+                            @foreach (var c in sales.Columns) {<th scope="col" class="num" title="@c.Name">@c.Header</th>}<th scope="col" class="num">Cộng</th><th scope="col" class="num">Thành tiền (đồng)</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in sales.Days)
+                            {
+                                <tr><td>@d.Date.ToString("dd/MM")</td><td>@d.AreaText</td><td class="num">@d.OutletsWithOrders</td><td class="num">@d.Visits</td>
+                                    @foreach (var c in sales.Columns) {<td class="num">@(d.QtyByProduct.GetValueOrDefault(c.ProductId) is var n and not 0 ? n.ToString("N0") : "")</td>}
+                                    <td class="num">@d.QtyByProduct.Values.Sum().ToString("N0")</td><td class="num">@d.Amount.ToString("N0")</td></tr>
+                            }
+                            @if (sales.Days.Count == 0) {<tr><td colspan="@(6 + sales.Columns.Count)" class="muted">Tháng này chưa có phiếu đơn.</td></tr>}
+                        </tbody>
+                        <tfoot><tr class="fw-bold"><td colspan="2">Tổng cộng</td><td class="num">@sales.Days.Sum(d => d.OutletsWithOrders).ToString("N0")</td><td class="num">@sales.Days.Sum(d => d.Visits).ToString("N0")</td>
+                            @foreach (var c in sales.Columns) {<td class="num">@sales.Days.Sum(d => d.QtyByProduct.GetValueOrDefault(c.ProductId)).ToString("N0")</td>}
+                            <td class="num">@sales.Days.Sum(d => d.QtyByProduct.Values.Sum()).ToString("N0")</td><td class="num">@sales.Days.Sum(d => d.Amount).ToString("N0")</td></tr></tfoot>
+                    </table>
+                </div>
+                <h3 class="h6 mt-3">Tình hình thị trường</h3>
+                <ul class="mb-2">
+                    @foreach (var (text, count) in sales.Market.QuickNotes) {<li>@text: @count lần</li>}
+                    @foreach (var (reason, count) in sales.Market.NoSaleReasons) {<li>Không bán vì @reason.ToLower(): @count lần</li>}
+                    @if (sales.Market.QuickNotes.Count + sales.Market.NoSaleReasons.Count == 0) {<li class="muted">Chưa có ghi chú nhanh hay lý do không bán.</li>}
+                </ul>
+                @if (Model.SalesTemplate.Signatures.Count > 0) {<div class="pp-s">@foreach (var sg in Model.SalesTemplate.Signatures) {<div>@sg</div>}</div>}
+                </div>
+                <form method="post" class="no-print" asp-page-handler="Notes" asp-route-thang="@Model.Nav.Key" asp-route-nguoi="@Model.RepId">
+                    <p class="mb-1">Nhận xét thêm (tối đa 3 dòng)</p>
+                    @for (var i = 0; i < MonthlyMarketNote.MaxLines; i++)
+                    {
+                        <input class="form-control mb-1" name="nhanXet" maxlength="200" value="@(sales.Market.RepLines.ElementAtOrDefault(i))" aria-label="Nhận xét dòng @(i + 1)" />
+                    }
+                    <div class="text-end"><button class="btn btn-outline-primary">Lưu nhận xét</button></div>
+                </form>
+            </section>
+
+            <section class="card-b p-3 mb-3" aria-label="Danh sách khách hàng tháng">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+                    <h2 class="h5 m-0">Danh sách khách hàng tháng (@list.Rows.Count điểm)</h2>
+                    <a class="btn btn-outline-primary" href="?handler=Excel&loai=khach-hang&@q">Xuất Excel</a>
+                </div>
+                <div class="paper">
+                <partial name="_PaperHead" model="@((Model.CustomersTemplate, list.CompanyName, list.Rep.Name, list.Rep.AreaText, list.Year, list.Month))" />
+                <div class="table-responsive" style="max-height:420px">
+                    <table class="table table-sm align-middle m-0 st-table">
+                        <thead><tr><th scope="col">STT</th><th scope="col">Tên khách hàng</th><th scope="col">Phường/Xã</th><th scope="col">Tỉnh/TP</th><th scope="col">Điện thoại</th><th scope="col" class="num">Số lần chăm sóc</th>
+                            @foreach (var c in list.Columns) {<th scope="col" class="num" title="@c.Name">@c.Header</th>}</tr></thead>
+                        <tbody>
+                            @{ var stt = 0; }
+                            @foreach (var o in list.Rows)
+                            {
+                                <tr><td>@(++stt)</td><td>@o.OutletName</td><td>@o.Commune</td><td>@o.Province</td><td>@o.Phone</td><td class="num">@o.CareCount</td>
+                                    @foreach (var c in list.Columns) {<td class="num">@(o.QtyByProduct.GetValueOrDefault(c.ProductId) is var n and not 0 ? n.ToString("N0") : "")</td>}</tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.CustomersTemplate.Signatures.Count > 0) {<div class="pp-s">@foreach (var sg in Model.CustomersTemplate.Signatures) {<div>@sg</div>}</div>}
+                </div>
+            </section>
+
+            <section class="card-b p-3 no-print" aria-label="Bản có dấu">
+                <h2 class="h5">Ảnh bản có dấu</h2>
+                @foreach (var (kind, doc) in new[] { (SignedReportKind.MonthlySales, Model.Current?.Sales), (SignedReportKind.CustomerList, Model.Current?.Customers) })
+                {
+                    <p class="mb-1"><b>@(kind == SignedReportKind.MonthlySales ? "Báo cáo bán hàng tháng" : "Danh sách khách hàng tháng"):</b>
+                        @if (doc is not null) {<span>đã tải lúc @Clock.ToLocal(doc.UploadedAtUtc).ToString("HH:mm dd/MM"), <a href="?handler=Scan&id=@doc.Id" target="_blank" rel="noopener">xem ảnh</a></span>}
+                        else {<span class="muted">chưa có</span>}</p>
+                }
+                <form method="post" enctype="multipart/form-data" asp-page-handler="Upload" asp-route-thang="@Model.Nav.Key" asp-route-nguoi="@Model.RepId" class="d-flex flex-wrap gap-2 align-items-end mt-2">
+                    <div><label class="form-label" for="loai">Mẫu</label>
+                        <select id="loai" name="loai" class="form-select"><option value="MonthlySales">Báo cáo bán hàng tháng</option><option value="CustomerList">Danh sách khách hàng tháng</option></select></div>
+                    <div><label class="form-label" for="anh">Ảnh JPG hoặc PNG, tối đa 2 MB</label>
+                        <input id="anh" name="anh" type="file" accept="image/jpeg,image/png" class="form-control" required /></div>
+                    <button class="btn btn-primary">Tải ảnh lên</button>
+                </form>
+                <p class="muted small mt-2 mb-0">Tải bản mới thì bản cũ được thay, vẫn còn trong nhật ký.</p>
+            </section>
+        </div>
+    }
+</div>

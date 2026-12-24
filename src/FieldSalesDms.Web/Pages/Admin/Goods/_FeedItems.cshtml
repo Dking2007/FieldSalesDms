@@ -1,0 +1,20 @@
+@model IReadOnlyList<ReceiptSummary>
+@inject IClock Clock
+@foreach (var r in Model)
+{
+    var local = Clock.ToLocal(r.ReceivedAtUtc);
+    var today = Clock.BusinessDate(r.ReceivedAtUtc) == Clock.BusinessDate(Clock.UtcNow);
+    <li class="feed-item">
+        @* Phiếu chưa có ảnh: ô biểu tượng thay cho ảnh vỡ; file ảnh mất trên máy chủ thì site.js thay như vậy (data-fallback) *@
+        @if (r.PhotoId != Guid.Empty)
+        {
+            <a href="/photos/@r.PhotoId" target="_blank" rel="noopener" title="Mở ảnh phiếu xuất" data-photo-link><img src="/photos/@r.PhotoId" alt="Ảnh phiếu xuất" width="56" height="72" loading="lazy" data-fallback="receipt" /></a>
+        }
+        else {<span class="noimg feed-noimg" role="img" aria-label="Chưa có ảnh phiếu xuất"><partial name="_Icon" model="@("receipt")" /></span>}
+        <div>
+            <b>@r.RepName nhận @r.Total.ToString("N0") bao</b>
+            <p>@r.DistributorName, @(today ? local.ToString("HH:mm") + " hôm nay" : local.ToString("HH:mm dd/MM")): @r.LinesText</p>
+            <span class="tag @(r.Status switch { ReceiptCheckStatus.Checked => "ok", ReceiptCheckStatus.NeedsSupplement => "bad", _ => "warn" })">@Labels.Of(r.Status)@(r.Status == ReceiptCheckStatus.NeedsSupplement && r.CheckNote is not null ? ": " + r.CheckNote : "")</span>
+        </div>
+    </li>
+}

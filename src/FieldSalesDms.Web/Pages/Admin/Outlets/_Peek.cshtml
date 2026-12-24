@@ -1,0 +1,18 @@
+@model OutletProfile
+@inject IClock Clock
+@{ var c = Model.Contact; }
+<partial name="_Photo" model='(c.FrontPhotoId, c.FrontPhotoPath, "vf-photo")' />
+<h2 class="mt-2">@c.Name</h2>
+<p class="muted m-0">@Labels.Of(c.Type) · @c.Commune · @(c.RepName ?? "Chưa giao")</p>
+<div class="ol-tags"><partial name="_Stage" model="Model.Stage" /><partial name="_Tier" model="Model.Tier" /><partial name="_Labels" model="Model.Labels" /></div>
+<dl class="kv">
+    <dt>Độ ổn định mua hàng</dt><dd><partial name="_Health" model="Model.Health?.Total" /></dd>
+    <dt>Chu kỳ mua</dt><dd>@(Model.Cycle.CycleDays is { } cd ? cd + " ngày" : "Chưa đủ dữ liệu")</dd>
+    <dt>Mua lần cuối</dt><dd>@(Model.Cycle.LastSaleAtUtc is { } ls ? Clock.ToLocal(ls).ToString("dd/MM/yyyy") : "Chưa mua")</dd>
+    <dt>Doanh thu 90 ngày</dt><dd class="num">@Model.Revenue90d.ToString("N0")đ</dd>
+    <dt>Điện thoại</dt><dd>@if (c.Phone is { } ph) {<a href="tel:@ph" class="num">@PhoneNumber.Format(ph)</a>} else {<span>Chưa có</span>}</dd>
+</dl>
+<div class="f-actions mt-3">
+    @if (c.Phone is { } p) {<a class="btn btn-outline-primary" href="tel:@p">Gọi</a>}
+    <a class="btn btn-primary" href="/admin/diem-ban/@c.Id">Mở đầy đủ</a>
+</div>

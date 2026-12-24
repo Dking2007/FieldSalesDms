@@ -1,0 +1,25 @@
+@model Period
+@inject IClock Clock
+@* Bộ chọn kỳ (navigation.md mục 1.2): mỗi nút là một đường dẫn riêng nên nút Quay lại của trình duyệt chạy đúng. Giữ các tham số query khác. *@
+@{
+    string Href(string ky, DateOnly anchor)
+    {
+        var q = Context.Request.Query.Where(kv => kv.Key is not ("ky" or "ngay"))
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}")
+            .Append($"ky={ky}").Append($"ngay={anchor:yyyy-MM-dd}");
+        return Context.Request.Path + "?" + string.Join("&", q);
+    }
+    var today = Clock.BusinessDate(Clock.UtcNow);
+    var anchor = Model.Contains(today) ? today : Model.From;
+}
+<div class="period-w">
+<div class="period" role="group" aria-label="Chọn kỳ">
+    <a class="period-step" href="@Href(Period.Slug(Model.Kind), Model.Previous().From)" aria-label="Kỳ trước" title="Kỳ trước">‹</a>
+    @foreach (var (kind, slug, title) in Period.Choices)
+    {
+        <a href="@Href(slug, kind == PeriodKind.Day ? today : anchor)" aria-current="@(kind == Model.Kind ? "true" : null)">@title</a>
+    }
+    <a class="period-step" href="@Href(Period.Slug(Model.Kind), Model.Next().From)" aria-label="Kỳ sau" title="Kỳ sau">›</a>
+</div>
+    <span class="period-label">@Model.Label</span>
+</div>

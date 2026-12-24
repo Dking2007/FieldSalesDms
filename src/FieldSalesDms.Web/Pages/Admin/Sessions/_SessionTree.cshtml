@@ -1,0 +1,25 @@
+@model IReadOnlyList<SessionTreeYear>
+@{ var path = Context.Request.Path.Value?.TrimEnd('/') ?? ""; }
+<aside class="card-b p-2 archive-tree ses-tree" aria-label="Chọn phiên">
+    @foreach (var y in Model)
+    {
+        <details open="@y.IsExpanded">
+            <summary><a href="@y.Href" class="@(path == y.Href ? "on" : "")">Năm @y.Year</a></summary>
+            @foreach (var q in y.Quarters)
+            {
+                <details open="@q.IsExpanded">
+                    <summary><a href="@q.Href" class="@(path == q.Href ? "on" : "")">Quý @q.Quarter</a></summary>
+                    <ul class="list-unstyled m-0">
+                        @foreach (var m in q.Months)
+                        {
+                            <li><a href="@m.Href" class="@(path.StartsWith(m.Href) && (path.Length == m.Href.Length || path[m.Href.Length] == '/') ? "on" : "")">Tháng @m.Month
+                                @if (m.IsClosed) {<partial name="_Icon" model="@("lock")" />}
+                                @if (m.Status is { } st && st != SessionStatus.Closed) {<small class="tag @SessionLabels.Css(st)">@SessionLabels.Status(st)</small>}
+                                else if (m.Quantity is { } n) {<small class="muted num">@n.ToString("N0") bao</small>}</a></li>
+                        }
+                    </ul>
+                </details>
+            }
+        </details>
+    }
+</aside>

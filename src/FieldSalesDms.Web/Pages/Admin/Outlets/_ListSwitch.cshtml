@@ -1,0 +1,6 @@
+@model bool
+@* Một tab Danh sách, hai cách xem: theo dõi vòng đời, hoặc thông tin liên hệ kèm nhập xuất Excel. Model: đang ở Thông tin *@
+<nav class="seg" aria-label="Cách xem danh sách">
+    <a href="/admin/diem-ban/danh-sach" aria-current="@(Model ? null : "true")">Theo dõi</a>
+    <a href="/admin/outlets" aria-current="@(Model ? "true" : null)">Thông tin</a>
+</nav>

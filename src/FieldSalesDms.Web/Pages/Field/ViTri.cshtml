@@ -1,0 +1,28 @@
+@page "/field/vi-tri"
+@model FieldSalesDms.Web.Pages.Field.ViTriModel
+@{
+    ViewData["Title"] = "Về vị trí của bạn";
+}
+<section class="f-card">
+    <h2>Phần mềm lấy vị trí khi nào?</h2>
+    <ul class="f-notice">
+        <li>Chỉ khi bạn <b>đang mở và dùng</b> phần mềm: lúc mở màn Hôm nay (tối đa một lần mỗi @Model.PingMinutes phút), lưu phiếu đơn, lưu phiếu nhận hàng, chốt ngày.</li>
+        <li>Chỉ trong giờ làm việc, từ @Model.Hours.From.ToString("HH:mm") đến @Model.Hours.To.ToString("HH:mm"), Thứ Hai đến Thứ Bảy.</li>
+        <li>Đóng phần mềm là không lấy nữa. Phần mềm không theo dõi bạn khi chạy ngầm.</li>
+    </ul>
+</section>
+<section class="f-card">
+    <h2>Ai được xem?</h2>
+    <ul class="f-notice">
+        <li>Giám sát phụ trách phân hiệu của bạn và Trưởng phòng.</li>
+        <li>Người khác chỉ xem được khi Trưởng phòng cấp riêng, có thời hạn.</li>
+        <li>Vị trí được lưu @Model.RetentionMonths tháng, sau đó chỉ giữ số liệu tổng hợp.</li>
+    </ul>
+</section>
+<section class="f-card">
+    <h2>Không muốn cho lấy vị trí?</h2>
+    <p>Bạn có thể từ chối khi trình duyệt hỏi quyền vị trí. Phần mềm vẫn dùng được, phiếu đơn sẽ ghi "Chưa có vị trí".</p>
+</section>
+<form method="post" asp-route-return="@Model.Return">
+    <button type="submit" class="btn btn-primary f-big w-100">Tôi đã hiểu</button>
+</form>

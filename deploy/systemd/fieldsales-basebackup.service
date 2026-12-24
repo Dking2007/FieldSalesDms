@@ -1,0 +1,12 @@
+# Bản gốc vật lý hằng tuần cho khôi phục tới một thời điểm (deploy/backup/basebackup.sh)
+[Unit]
+Description=FieldSalesDms - bản gốc PostgreSQL hằng tuần
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fieldsalesdms/current/deploy/backup/basebackup.sh
+Nice=10
+IOSchedulingClass=idle
+SyslogIdentifier=fieldsales-basebackup

@@ -1,0 +1,4 @@
+@model int?
+@{ var (text, css) = OutletProfileService.HealthBand(Model); }
+@if (Model is { } h) {<span class="hs hs-@css" title="@text"><i style="width:@(h)%"></i><b class="num">@h</b></span>}
+else {<span class="muted">Chưa có đơn</span>}

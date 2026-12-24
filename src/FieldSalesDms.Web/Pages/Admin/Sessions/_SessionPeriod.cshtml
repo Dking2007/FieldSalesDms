@@ -1,0 +1,41 @@
+@model SessionPeriodView
+@using System.Text.Json
+@{
+    string Pct(decimal? p) => p is { } v ? $"{(v >= 0 ? "+" : "−")}{Math.Abs(v):0.#}%" : "—";
+    var chart = new
+    {
+        type = "bar",
+        labels = Model.Rows.Select(r => r.Label),
+        datasets = new object[]
+        {
+            new { label = "Năm nay", data = Model.Rows.Select(r => r.Quantity), color = "#2F55D4" },
+            new { label = "Cùng kỳ năm trước", data = Model.Rows.Select(r => r.QuantityLastYear ?? 0), color = "#94A3B8" },
+        },
+    };
+}
+<div class="stats mb-3">
+    <div class="stat"><span>Sản lượng (bao)</span><b class="num">@Model.Quantity.ToString("N0")</b></div>
+    <div class="stat"><span>Cùng kỳ năm trước</span><b class="num">@(Model.QuantityLastYear?.ToString("N0") ?? "—")</b>@if (Model.LastYearMonths > 0 && Model.LastYearMonths < Model.Rows.Count) {<small class="muted">mới có số liệu @Model.LastYearMonths/@Model.Rows.Count tháng, chưa so được cả kỳ</small>}</div>
+</div>
+<section class="card-b mb-3">
+    <div class="chart-box" style="height:240px"><canvas data-chart="@JsonSerializer.Serialize(chart)" role="img" aria-label="Sản lượng từng tháng của @Model.Title so với cùng kỳ"></canvas></div>
+</section>
+<section class="card-b">
+    <div class="table-responsive"><table class="table align-middle m-0 st-table">
+        <thead><tr><th scope="col">Tháng</th><th scope="col">Trạng thái</th><th scope="col" class="num">Sản lượng</th><th scope="col" class="num">Cùng kỳ</th><th scope="col" class="num">So cùng kỳ</th><th scope="col" class="num">Hướng xử lý đạt</th></tr></thead>
+        <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td><a href="@r.Href">@r.Label</a></td>
+                    <td>@if (r.Status is { } st) {<span class="tag @SessionLabels.Css(st)">@SessionLabels.Status(st)</span>}</td>
+                    <td class="num">@r.Quantity.ToString("N0")</td>
+                    <td class="num">@(r.QuantityLastYear?.ToString("N0") ?? "—")</td>
+                    <td class="num">@Pct(r.PctVsLastYear)</td>
+                    <td class="num">@(r.DirectivesTotal is > 0 ? $"{r.DirectivesAchieved}/{r.DirectivesTotal}" : "—")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot><tr><th scope="row">Cộng</th><th scope="row"></th><th scope="row" class="num" data-total>@Model.Quantity.ToString("N0")</th><th scope="row" class="num">@(Model.QuantityLastYear?.ToString("N0") ?? "—")</th><th scope="row"></th><th scope="row"></th></tr></tfoot>
+    </table></div>
+</section>

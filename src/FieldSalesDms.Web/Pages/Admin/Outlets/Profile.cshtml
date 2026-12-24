@@ -1,0 +1,93 @@
+@page "/admin/diem-ban/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.ProfileModel
+@inject IClock Clock
+@{
+    var p = Model.P; var c = p.Contact; var hp = p.Health;
+    ViewData["Title"] = c.Name;
+    ViewData["Sub"] = $"{Labels.Of(c.Type)} · {(c.Address is null ? "" : c.Address + ", ")}{c.Commune} · phụ trách: {c.RepName ?? "chưa giao"}";
+    ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Điểm bán", "/admin/diem-ban"), ("Danh sách", "/admin/diem-ban/danh-sach"), (c.Name, null) };
+    var max = p.Revenue13Weeks.DefaultIfEmpty(0).Max();
+}
+<div class="op-head">
+    <div class="ol-tags">
+        <partial name="_Stage" model="p.Stage" />
+        @if (p.Cycle.DaysLate is { } late && p.Stage is LifecycleStage.AtRisk or LifecycleStage.Dormant) {<span class="late">trễ @late ngày</span>}
+        <partial name="_Tier" model="p.Tier" /><partial name="_Labels" model="p.Labels" />
+    </div>
+    <div class="f-actions">
+        @if (c.Phone is { } call) {<a class="btn btn-outline-primary" href="tel:@call">Gọi</a>}
+        @if (Model.CanEdit) {<a class="btn btn-outline-primary" href="/admin/outlets/@c.Id"><partial name="_Icon" model="@("pen")" />Sửa thông tin</a>}
+        @if (Model.PendingClosureId is not null) {<a class="btn btn-outline-danger" href="/admin/diem-ban/dong-cua">Chuyên viên báo đóng cửa, xem</a>}
+        @if (Model.CanAct)
+        {
+            (string Handler, string Label, string Css)? act = p.Stage switch
+            {
+                LifecycleStage.Prospect => ("Archive", "Lưu trữ", p.SuggestArchive ? "btn-danger" : "btn-outline-secondary"),
+                LifecycleStage.Archived => ("Restore", "Khôi phục", "btn-primary"),
+                LifecycleStage.Closed => ("Reopen", "Mở lại", "btn-primary"),
+                _ => null,
+            };
+            if (act is { } a)
+            {
+                <details class="op-act" open="@(Model.Error is not null)">
+                    <summary class="btn @a.Css">@a.Label</summary>
+                    <form method="post" asp-page-handler="@a.Handler" asp-route-id="@c.Id" class="op-act-form card-b">
+                        <label>Lý do (bắt buộc)<input name="reason" value="@Model.Reason" class="form-control" maxlength="300" required autocomplete="off" /></label>
+                        @if (Model.Error is { } err) {<span class="text-danger small" role="alert">@err</span>}
+                        <button class="btn @(a.Handler == "Archive" ? "btn-danger" : "btn-primary")">@a.Label</button>
+                    </form>
+                </details>
+            }
+        }
+    </div>
+</div>
+@if (p.SuggestArchive) {<div class="f-alert" role="status">Điểm Tiềm năng này ghé nhiều lần hoặc lâu mà chưa mua, phần mềm đề xuất lưu trữ.</div>}
+@if (p.Stage == LifecycleStage.Closed) {<div class="f-alert" role="status">Đã đóng cửa@(c.ClosedAtUtc is { } ca ? " từ " + Clock.ToLocal(ca).ToString("dd/MM/yyyy") : "")@(c.ClosedReason is { } cr ? ": " + cr : "").</div>}
+<div class="op-grid">
+    <div class="stack">
+        <section class="card-b op-contact">
+            <partial name="_Photo" model='(c.FrontPhotoId, c.FrontPhotoPath, "vf-photo")' />
+            <dl class="kv">
+                <dt>Mã</dt><dd>@c.Code</dd>
+                <dt>Chủ</dt><dd>@(c.OwnerName ?? "Chưa có")</dd>
+                <dt>Điện thoại</dt><dd>@if (c.Phone is { } ph) {<a class="num" href="tel:@ph">@PhoneNumber.Format(ph)</a>} else {<span>Chưa có</span>}</dd>
+                <dt>Điện thoại phụ</dt><dd>@if (c.SecondaryPhone is { } ph2) {<a class="num" href="tel:@ph2">@PhoneNumber.Format(ph2)</a>} else {<span>Chưa có</span>}</dd>
+                <dt>Địa chỉ</dt><dd>@(c.Address ?? "Chưa có"), @c.Commune, @c.Province</dd>
+                <dt>Vị trí</dt><dd>@(c.Lat is null ? "Chưa có" : c.IsVerified ? "Đã xác minh" : "Chưa xác minh")</dd>
+                <dt>Giấy phép</dt><dd>@(c.LicenseNo is null ? "Chưa có" : c.LicenseNo + (c.LicenseExpiry is { } ex ? " · hết hạn " + ex.ToString("dd/MM/yyyy") : ""))</dd>
+                <dt>Khách từ</dt><dd>@Clock.ToLocal(c.CreatedAtUtc).ToString("MM/yyyy")</dd>
+            </dl>
+        </section>
+        <section class="card-b">
+            <h2>Độ ổn định mua hàng <partial name="_HealthHelp" /></h2>
+            @if (hp is null) {<p class="muted m-0">Chưa có đơn nào nên chưa tính.</p>}
+            else
+            {
+                var (bandText, bandCss) = OutletProfileService.HealthBand(hp.Total);
+                <div class="op-health"><div class="hring hs-@bandCss" style="--v:@hp.Total"><b class="num">@hp.Total</b><span>/100</span></div><b class="band-@bandCss">@bandText</b></div>
+                <div class="hsplit">
+                    <div><span>Mua gần đây <em>so với chu kỳ</em></span><i><b style="width:@(hp.Recency * 100 / 40)%"></b></i><strong class="num">@hp.Recency/40</strong></div>
+                    <div><span>Mua đều đặn <em>khoảng cách các lần</em></span><i><b style="width:@(hp.Frequency * 100 / 25)%"></b></i><strong class="num">@hp.Frequency/25</strong></div>
+                    <div><span>Lượng lấy <em>tăng hay giảm</em></span><i><b style="width:@(hp.Trend * 100 / 20)%"></b></i><strong class="num">@hp.Trend/20</strong></div>
+                    <div><span>Ghé là bán được</span><i><b style="width:@(hp.Success * 100 / 15)%"></b></i><strong class="num">@hp.Success/15</strong></div>
+                    @if (hp.Penalty > 0) {<div class="neg"><span>Tín hiệu xấu</span><i></i><strong class="num">−@hp.Penalty</strong></div>}
+                </div>
+            }
+        </section>
+    </div>
+    <div class="stack"><partial name="_HabitPanel" model="p" /><partial name="_EditHistory" model="p.EditHistory" /></div>
+    <div class="stack">
+        <section class="card-b">
+            <h2>Doanh thu theo tuần <small class="muted">13 tuần · 90 ngày: <span class="num">@p.Revenue90d.ToString("N0")đ</span></small></h2>
+            <svg class="op-bars" viewBox="0 0 312 90" width="100%" height="90" role="img" aria-label="Doanh thu 13 tuần gần nhất">
+                @for (var i = 0; i < p.Revenue13Weeks.Count; i++)
+                {
+                    var v = p.Revenue13Weeks[i];
+                    var hgt = max == 0 ? 2 : Math.Max(2, (int)(84 * v / max));
+                    <rect x="@(i * 24 + 2)" y="@(88 - hgt)" width="18" height="@hgt" rx="3" class="@(v == 0 ? "zero" : "")"><title>@v.ToString("N0")đ</title></rect>
+                }
+            </svg>
+        </section>
+        <partial name="_VisitTimeline" model="p" />
+    </div>
+</div>

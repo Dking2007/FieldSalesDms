@@ -1,0 +1,143 @@
+@page "/admin/cuoi-thang/chot-so"
+@model FieldSalesDms.Web.Pages.Admin.CuoiThang.ChotSoModel
+@inject IClock Clock
+@{
+    var c = Model.Check;
+    var sm = Model.Summary;
+    var mm = c.Month.ToString("00");
+    ViewData["Title"] = $"Chốt sổ tháng {Model.Nav.Label}";
+    ViewData["Sub"] = "Chốt xong mọi chứng từ của tháng bị khóa. Chỉ Trưởng phòng mở lại được và phải ghi lý do.";
+}
+@section Tabs {<partial name="_Steps" model="Model.Nav" />}
+@if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+@if (c.IsClosed)
+{
+    <div class="alert alert-success py-2" role="status">
+        Đã chốt sổ lúc @Clock.ToLocal(c.Current!.ClosedAtUtc!.Value).ToString("HH:mm dd/MM/yyyy")@(c.Current.Version > 1 ? $" (lần {c.Current.Version})" : "").
+        @if (c.Current.CloseNote is { } note) {<span> Ghi chú: @note</span>}
+    </div>
+}
+<div class="stats mb-3" aria-label="Tóm tắt">
+    <div class="stat"><span>Đối chiếu đã duyệt</span><b class="num @(c.Unapproved > 0 ? "text-warning" : "")">@c.ApprovedSettlements / @c.TotalReps</b></div>
+    <div class="stat"><span>Sản lượng tháng (bao)</span><b class="num">@sm.Totals.Quantity.ToString("N0")</b></div>
+    <div class="stat"><span>Doanh thu tháng (đồng)</span><b class="num">@sm.Totals.Revenue.ToString("N0")</b></div>
+    <div class="stat"><span>Dồn cuối tháng</span><b class="num">@c.Spikes.Count người</b></div>
+</div>
+<div class="row g-3">
+    <div class="col-lg-5 col-xl-4">
+        <section class="card-b p-3 mb-3" aria-label="Điều kiện chốt sổ">
+            <h2 class="h5">Điều kiện chốt sổ</h2>
+            <ul class="list-unstyled m-0 close-checks">
+                <li class="@(c.MonthOver ? "ok" : "warn")">@(c.MonthOver ? "Tháng đã kết thúc" : "Tháng chưa kết thúc")</li>
+                <li class="@(c.Unapproved == 0 ? "ok" : "warn")">
+                    @if (c.Unapproved == 0) {<span>Mọi đối chiếu tháng đã duyệt</span>}
+                    else {<span>Còn @c.Unapproved đối chiếu tháng chưa duyệt: @string.Join(", ", c.UnapprovedReps.Take(5))@(c.UnapprovedReps.Count > 5 ? "…" : "")</span>}
+                </li>
+                @if (c.ChangedAfterApproval.Count > 0)
+                {
+                    <li class="bad">Đã duyệt nhưng số liệu đã thay đổi: @string.Join(", ", c.ChangedAfterApproval). Phải duyệt lại.</li>
+                }
+                @foreach (var k in c.Checks) {<li class="@(k.Ok ? "ok" : "warn")">@(k.Ok ? k.Detail : $"{k.Title}: {k.Detail}")</li>}
+            </ul>
+            @if (Model.CanClose && !c.IsClosed)
+            {
+                <form method="post" asp-page-handler="Close" asp-route-thang="@Model.Nav.Key" class="mt-3"
+                      data-confirm="Mọi chứng từ tháng @mm sẽ bị khóa. Chỉ Trưởng phòng mở lại được và phải ghi lý do.">
+                    @if (c.Unapproved > 0)
+                    {
+                        <label class="form-label" for="lyDo">Lý do vẫn chốt khi còn đối chiếu chưa duyệt</label>
+                        <textarea id="lyDo" name="lyDo" class="form-control mb-2" rows="2" maxlength="500"></textarea>
+                    }
+                    <button class="btn btn-primary" disabled="@(!c.MonthOver || c.ChangedAfterApproval.Count > 0)">Chốt sổ tháng @mm</button>
+                </form>
+            }
+            @if (Model.CanReopen && c.IsClosed)
+            {
+                <form method="post" asp-page-handler="Reopen" asp-route-thang="@Model.Nav.Key" class="mt-3">
+                    <label class="form-label" for="lyDoMo">Lý do mở sổ</label>
+                    <textarea id="lyDoMo" name="lyDo" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
+                    <button class="btn btn-outline-danger">Mở sổ tháng @mm</button>
+                </form>
+            }
+        </section>
+        @if (c.Spikes.Count > 0)
+        {
+            <section class="card-b p-3 mb-3" aria-label="Dồn cuối tháng">
+                <h2 class="h5">Dồn cuối tháng</h2>
+                <p class="muted small">Bình quân 5 ngày làm việc cuối cao hơn nhiều so với bình quân ngày của cả tháng. Chỉ để xem lại, không trừ điểm.</p>
+                <table class="table table-sm m-0 st-table">
+                    <thead><tr><th scope="col">Chuyên viên</th><th scope="col" class="num">5 ngày cuối</th><th scope="col" class="num">Cả tháng</th><th scope="col" class="num">Gấp</th></tr></thead>
+                    <tbody>
+                        @foreach (var sp in c.Spikes) {<tr><td>@sp.RepName</td><td class="num">@sp.Last5DailyAvg.ToString("N1")</td><td class="num">@sp.MonthDailyAvg.ToString("N1")</td><td class="num">@sp.Ratio.ToString("N2")</td></tr>}
+                    </tbody>
+                </table>
+            </section>
+        }
+        <section class="card-b p-3" aria-label="Các tháng đã chốt">
+            <h2 class="h5">Các tháng đã chốt</h2>
+            @if (Model.History.Count == 0) {<p class="muted m-0">Chưa chốt tháng nào.</p>}
+            <ul class="list-unstyled m-0">
+                @foreach (var h in Model.History)
+                {
+                    var key = $"{h.Year:0000}-{h.Month:00}";
+                    <li class="d-flex justify-content-between py-1 border-bottom">
+                        <a href="?thang=@key">Tháng @h.Month.ToString("00")/@h.Year</a>
+                        <span>
+                            @if (h.Status == MonthCloseStatus.Closed) {<span class="tag ok">Đã chốt</span>} else {<span class="tag warn">Đã mở lại</span>}
+                            @if (Model.CanDownloadClosed && h.ExcelPath is not null && h.Status == MonthCloseStatus.Closed) {<a class="ms-2" href="?handler=ClosedFile&thang=@key">Tải Excel</a>}
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+    <div class="col-lg-7 col-xl-8">
+        <section class="card-b p-3" aria-label="Báo cáo tổng hợp tháng">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h5 m-0">Báo cáo tổng hợp tháng @Model.Nav.Label</h2>
+                <a class="btn btn-outline-primary" href="?handler=Excel&thang=@Model.Nav.Key">Xuất Excel</a>
+            </div>
+            <h3 class="h6">Chuỗi hàng (bao)</h3>
+            <div class="stats stats-4 mb-3">
+                <div class="stat"><span>Công ty xuất</span><b class="num">@sm.Chain.CompanyShipped.ToString("N0")</b></div>
+                <div class="stat"><span>Nhà phân phối bán ra</span><b class="num">@sm.Chain.DistributorSold.ToString("N0")</b></div>
+                <div class="stat"><span>Chuyên viên nhận</span><b class="num">@sm.Chain.RepReceived.ToString("N0")</b></div>
+                <div class="stat"><span>Chuyên viên bán</span><b class="num">@sm.Chain.RepSold.ToString("N0")</b></div>
+            </div>
+            <h3 class="h6">Hoạt động theo phân hiệu</h3>
+            <div class="table-responsive mb-3">
+                <table class="table table-sm align-middle m-0 st-table">
+                    <thead><tr><th scope="col">Phân hiệu</th><th scope="col" class="num">Phiếu đơn</th><th scope="col" class="num">Điểm bán có đơn</th><th scope="col" class="num">Sản lượng</th><th scope="col" class="num">Doanh thu</th><th scope="col" class="num">Có sản phẩm mới</th><th scope="col" class="num">Nhập tại chỗ</th><th scope="col" class="num">Thực hiện kế hoạch</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in sm.Activity.Append(sm.Totals))
+                        {
+                            <tr class="@(a == sm.Totals ? "fw-bold" : "")"><td>@a.Name</td><td class="num">@a.Visits.ToString("N0")</td><td class="num">@a.OutletsWithOrders.ToString("N0")</td>
+                                <td class="num">@a.Quantity.ToString("N0")</td><td class="num">@a.Revenue.ToString("N0")</td><td class="num">@a.NewProductOutlets.ToString("N0")</td>
+                                <td class="num">@(a.OnSitePct is { } p ? $"{p:N1}%" : "–")</td><td class="num">@(a.PlanExecutionPct is { } q ? $"{q:N1}%" : "–")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <h3 class="h6">Theo sản phẩm</h3>
+            <div class="table-responsive mb-3">
+                <table class="table table-sm m-0 st-table">
+                    <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="num">Sản lượng (bao)</th><th scope="col" class="num">Doanh thu (đồng)</th></tr></thead>
+                    <tbody>@foreach (var p in sm.Products) {<tr><td>@p.Name</td><td class="num">@p.Quantity.ToString("N0")</td><td class="num">@p.Revenue.ToString("N0")</td></tr>}</tbody>
+                </table>
+            </div>
+            <h3 class="h6">Nhập – xuất – tồn theo phân hiệu (bao)</h3>
+            <div class="table-responsive">
+                <table class="table table-sm m-0 st-table">
+                    <thead><tr><th scope="col">Phân hiệu</th><th scope="col" class="num">Đầu kỳ</th><th scope="col" class="num">Nhận</th><th scope="col" class="num">Bán</th><th scope="col" class="num">Điều chỉnh</th><th scope="col" class="num">Sổ sách</th><th scope="col" class="num">Kiểm kê</th><th scope="col" class="num">Chênh lệch</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in sm.BranchStock)
+                        {
+                            <tr class="@(b.Difference != 0 ? "diff" : "")"><td>@b.Name</td><td class="num">@b.Opening.ToString("N0")</td><td class="num">@b.Received.ToString("N0")</td><td class="num">@b.Sold.ToString("N0")</td>
+                                <td class="num">@b.Adjusted.ToString("N0")</td><td class="num">@b.BookClosing.ToString("N0")</td><td class="num">@b.Counted.ToString("N0")</td><td class="num">@b.Difference.ToString("N0")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>

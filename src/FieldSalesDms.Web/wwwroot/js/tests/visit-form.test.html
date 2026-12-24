@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Thử phiếu đơn</title></head>
+<body>
+<pre id="out">Đang chạy…</pre>
+<script src="/js/photo.js"></script>
+<script src="/js/visit-form.js"></script>
+<script>
+  // Thử các hàm thuần của phiếu đơn trên trình duyệt thật (không npm). Mở trang, đọc dòng cuối "PASS n/n".
+  const results = [];
+  const assert = (name, ok) => results.push((ok ? 'ok   ' : 'FAIL ') + name);
+  const white = document.createElement('canvas'); white.width = 90; white.height = 80;
+  const w = white.getContext('2d'); w.fillStyle = '#fff'; w.fillRect(0, 0, 90, 80);
+  assert('dHash ảnh trắng là 16 số 0', BsPhoto.dhash(white) === '0000000000000000');
+  const grad = document.createElement('canvas'); grad.width = 90; grad.height = 80;
+  const g = grad.getContext('2d'), lg = g.createLinearGradient(0, 0, 90, 0); lg.addColorStop(0, '#fff'); lg.addColorStop(1, '#000');
+  g.fillStyle = lg; g.fillRect(0, 0, 90, 80);
+  assert('dHash ảnh tối dần sang phải là ffff…', BsPhoto.dhash(grad) === 'ffffffffffffffff');
+  const rows = [{ name: 'Sản phẩm A', unit: 'bao', qty: 31, held: 30, price: 15000 }, { name: 'Vina', unit: 'bao', qty: 2, held: 5, price: 20000 }];
+  assert('tổng tiền', VisitCalc.total(rows) === 31 * 15000 + 40000);
+  const over = VisitCalc.overStock(rows);
+  assert('chọn 31 khi còn 30 thì vượt tồn', over && over.name === 'Sản phẩm A');
+  assert('câu báo vượt tồn', VisitCalc.stockError(over) === 'Chỉ còn 30 bao Sản phẩm A');
+  assert('hết hàng', VisitCalc.stockError({ name: 'Vina', unit: 'bao', held: 0 }) === 'Hết Vina trên tay');
+  assert('nơi quen không bán thì không cần ảnh', !VisitCalc.photoNeeded({ require: true, mode: 'OnSite', result: 'NotSold', familiar: true }));
+  assert('nơi lạ không bán vẫn cần ảnh', VisitCalc.photoNeeded({ require: true, mode: 'OnSite', result: 'NotSold', familiar: false }));
+  assert('nhập bù không cần ảnh', !VisitCalc.photoNeeded({ require: true, mode: 'Backfilled', result: 'Sold', familiar: false }));
+  assert('mã phiếu dạng UUID', /^[0-9a-f-]{36}$/.test(VisitCalc.uuid()));
+  const pass = results.filter((r) => r.startsWith('ok')).length;
+  document.getElementById('out').textContent = results.join('\n') + `\n${pass === results.length ? 'PASS' : 'FAIL'} ${pass}/${results.length}`;
+</script>
+</body></html>

@@ -1,0 +1,22 @@
+@page "/admin/import"
+@model FieldSalesDms.Web.Pages.Admin.Import.IndexModel
+@{ ViewData["Title"] = "Nạp dữ liệu"; ViewData["Sub"] = "Nạp theo thứ tự, xong bước nào dùng được phần đó."; }
+@section Tabs {<partial name="_SettingsNav" />}
+<div class="split">
+    <section class="card-b">
+        <ol class="rows load">
+            @foreach (var s in Model.Steps)
+            {
+                <li class="@(s.Count > 0 ? "done" : null)"><i aria-hidden="true">@if (s.Count > 0) {<partial name="_Icon" model='"check"' />} else {@s.Slot.No}</i>
+                    <div><b>@s.Slot.Title</b><small class="muted d-block">@(s.LockedReason ?? (s.Count > 0 ? "Đã có " + s.CountText : s.Slot.Hint))</small></div>
+                    @if (s.LockedReason is null) {<a class="btn btn-sm @(s.Count > 0 ? "btn-outline-primary" : "btn-primary")" href="@s.Slot.Href" aria-label="@(s.Count > 0 ? "Nạp thêm" : "Nạp") @s.Slot.Title.ToLower()">@(s.Count > 0 ? "Nạp thêm" : "Nạp file")</a>}</li>
+            }
+        </ol>
+        <p class="muted small m-0">Hàng trên tay chuyên viên lúc bắt đầu được nhập ở phần Hàng hóa, sẽ có sau.</p>
+    </section>
+    <section class="card-b">
+        <h2>Có dữ liệu bao lâu thì dùng được gì</h2>
+        <ul class="rows">@foreach (var r in Model.Readiness) {<li><div><b>@r.Feature</b><small class="muted d-block">@r.Message</small></div>@if (r.Ready) {<span class="tag ok">Dùng được</span>}</li>}</ul>
+        <p class="muted small m-0">Phần chưa đủ dữ liệu sẽ nói rõ còn thiếu gì, không hiện số đoán.</p>
+    </section>
+</div>

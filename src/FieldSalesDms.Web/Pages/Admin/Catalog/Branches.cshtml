@@ -1,0 +1,42 @@
+@page "/admin/catalog/branches"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.BranchesModel
+@{
+    ViewData["Title"] = "Phân hiệu"; ViewData["Sub"] = "Mỗi phân hiệu phụ trách một tỉnh. Không dùng nữa thì ngưng, không xóa.";
+    var rows = Model.Edit == 0 ? Model.Rows.Prepend(new BranchRow(0, "", 0, "", true, [], 0)) : Model.Rows;
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<partial name="Catalog/_CatalogNav" />
+<div id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-select-oob="#flash" hx-swap="outerHTML show:none">
+    <div class="bar"><span class="muted num">@Model.Rows.Count phân hiệu</span>@if (Model.CanEdit) {<a class="btn btn-primary" href="/admin/catalog/branches?edit=0">Thêm phân hiệu</a>}</div>
+    <form id="f" method="post" asp-page-handler="Save"></form>
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Phân hiệu</th><th scope="col">Tỉnh</th><th scope="col">Giám sát</th><th scope="col" class="text-end">Chuyên viên</th><th scope="col">Trạng thái</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach (var r in rows)
+            {
+                if (r.Id == Model.Edit)
+                {
+                    var i = Model.Input ?? new BranchInput(r.Id == 0 ? null : r.Id, r.Name, r.ProvinceId, r.IsActive);
+                    <tr class="editing">
+                        <td><input form="f" type="hidden" name="Input.Id" value="@i.Id" /><input form="f" name="Input.Name" value="@i.Name" class="form-control" maxlength="100" aria-label="Tên phân hiệu" autofocus /><span class="text-danger small" role="alert">@Html.ValidationMessage("Input.Name")@Html.ValidationSummary(true)</span></td>
+                        <td><select form="f" name="Input.ProvinceId" class="form-select" aria-label="Tỉnh"><option value="0">Chọn tỉnh</option>@foreach (var p in Model.Provinces) {<option value="@p.Id" selected="@(p.Id == i.ProvinceId)">@p.Name</option>}</select><span class="text-danger small">@Html.ValidationMessage("Input.ProvinceId")</span></td>
+                        <td>@string.Join(", ", r.Supervisors)</td><td class="text-end num">@r.Reps</td>
+                        <td><label class="form-check"><input form="f" type="checkbox" name="Input.IsActive" value="true" checked="@i.IsActive" class="form-check-input" /> Đang hoạt động</label></td>
+                        <td class="acts"><button form="f" class="btn btn-sm btn-primary">Lưu</button><a class="btn btn-sm btn-link" href="/admin/catalog/branches">Thôi</a></td>
+                    </tr>
+                }
+                else
+                {
+                    <tr>
+                        <td><b>@r.Name</b></td><td>@r.Province</td><td>@(r.Supervisors.Count == 0 ? "Chưa giao" : string.Join(", ", r.Supervisors))</td><td class="text-end num">@r.Reps</td>
+                        <td><span class="tag @(r.IsActive ? "ok" : "")">@(r.IsActive ? "Đang hoạt động" : "Ngưng dùng")</span></td>
+                        <td class="acts">@if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/catalog/branches?edit=@r.Id" aria-label="Sửa @r.Name">Sửa</a>}</td>
+                    </tr>
+                }
+            }
+            @if (!rows.Any()) {<tr><td colspan="6" class="empty">Chưa có phân hiệu nào.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+</div>

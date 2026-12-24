@@ -1,0 +1,46 @@
+@page "/field/lich-su"
+@model FieldSalesDms.Web.Pages.Field.LichSu.IndexModel
+@inject IClock Clock
+@{
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = "Lịch sử phiếu";
+    ViewData["Sub"] = "Sửa, hủy được trước khi chốt";
+}
+@if (Model.Done is { } done) { <p class="f-closed" role="status">@done</p> }
+<ul class="f-list" data-outbox-list hidden aria-label="Phiếu chờ gửi"></ul>
+@if (Model.Groups.Count == 0)
+{
+    <p class="f-card muted">7 ngày gần đây chưa có phiếu nào.</p>
+}
+@foreach (var g in Model.Groups)
+{
+    <h2 class="f-lb">@VisitService.DayLabel(g.Key, Model.Today) <small class="muted">· @g.Count() phiếu</small></h2>
+    <ul class="f-list">
+        @foreach (var e in g)
+        {
+            var time = Clock.ToLocal(e.AtUtc).ToString("HH:mm");
+            if (e.Visit is { } v)
+            {
+                <li>
+                    <a class="f-row" href="/field/lich-su/@v.Id">
+                        <span class="f-list-t">
+                            <b>@v.OutletName@(v.Result == VisitResult.Sold && !v.IsCancelled ? ", " + v.Amount.ToString("N0") + "\u00a0đ" : "")</b>
+                            <small>@time, @(v.Result == VisitResult.Sold ? v.LinesText : (v.ReasonName ?? "không bán").ToLowerInvariant())</small>
+                        </span>
+                        <span class="f-tags">@foreach (var (text, css) in v.Tags) { <span class="tag @css">@text</span> }</span>
+                    </a>
+                </li>
+            }
+            else if (e.Receipt is { } r)
+            {
+                <li>
+                    <a class="f-row" href="/field/lich-su/nhan/@r.Id">
+                        <span class="f-list-t"><b>Nhận hàng, @r.Total.ToString("N0") bao</b><small>@time, @r.DistributorName, @r.LinesText</small></span>
+                        <span class="tag">Phiếu nhận</span>
+                    </a>
+                </li>
+            }
+        }
+    </ul>
+}

@@ -1,0 +1,26 @@
+@model IReadOnlyList<TodayOutlet>
+@if (Model.Count == 0)
+{
+    <p class="f-card muted m-0">Hôm nay chưa có điểm nào trong kế hoạch. Lập kế hoạch tuần hoặc tìm điểm bán ở nút Phiếu đơn.</p>
+}
+else
+{
+    <ul class="f-list">
+        @foreach (var o in Model)
+        {
+            // "Chưa ghé" là trạng thái của hầu hết dòng: chỉ đọc cho trình đọc màn hình, không chiếm chỗ của tên
+            var (tag, cls) = o.Status switch { TodayStatus.Sold => ("Đã bán", "tag ok"), TodayStatus.NotSold => ("Không bán", "tag bad"), _ => ("Chưa ghé", "visually-hidden") };
+            <li>
+                <a class="f-row" href="@FieldLinks.NewVisit(o.OutletId)">
+                    <partial name="/Pages/Field/_OutletThumb.cshtml" model="o.PhotoId" />
+                    <span class="f-list-t">
+                        <b>@o.Name</b>
+                        <small>@o.ShortAddress@(o.DistanceMeters is { } d ? " · " + FieldLinks.Distance(d) : "")@(o.Source == TodaySource.Nearby ? " · gần bạn" : "")</small>
+                        @if (o.Hint is { } hint) { <small class="f-hint">@hint</small> }
+                    </span>
+                    <span class="@cls">@tag</span>
+                </a>
+            </li>
+        }
+    </ul>
+}

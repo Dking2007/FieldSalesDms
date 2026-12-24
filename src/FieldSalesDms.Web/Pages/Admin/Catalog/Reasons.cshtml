@@ -1,0 +1,42 @@
+@page "/admin/catalog/reasons"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.ReasonsModel
+@{
+    ViewData["Title"] = "Lý do không bán"; ViewData["Sub"] = "Chuyên viên chọn một lý do khi điểm bán không lấy hàng. Sửa ở đây là đổi ngay trên điện thoại.";
+    var rows = Model.Edit == 0 ? Model.Rows.Prepend(new NoSaleReason { SortOrder = Model.Rows.Select(r => r.SortOrder).DefaultIfEmpty().Max() + 1 }) : Model.Rows;
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<partial name="Catalog/_CatalogNav" />
+<div id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-select-oob="#flash" hx-swap="outerHTML show:none">
+    <div class="bar"><span class="muted num">@Model.Rows.Count lý do</span>@if (Model.CanEdit) {<a class="btn btn-primary" href="/admin/catalog/reasons?edit=0">Thêm lý do</a>}</div>
+    <form id="f" method="post" asp-page-handler="Save"></form>
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col" style="width:100px">Thứ tự</th><th scope="col">Lý do</th><th scope="col">Ghi chú</th><th scope="col">Trạng thái</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach (var r in rows)
+            {
+                if (r.Id == Model.Edit)
+                {
+                    var i = Model.Input ?? new ReasonInput(r.Id == 0 ? null : r.Id, r.Name, r.RequiresNote, r.SortOrder, r.IsActive);
+                    <tr class="editing">
+                        <td><input form="f" type="hidden" name="Input.Id" value="@i.Id" /><input form="f" type="number" name="Input.SortOrder" value="@i.SortOrder" class="form-control" aria-label="Thứ tự" /><span class="text-danger small">@Html.ValidationMessage("Input.SortOrder")</span></td>
+                        <td><input form="f" name="Input.Name" value="@i.Name" class="form-control" maxlength="100" aria-label="Lý do" autofocus /><span class="text-danger small" role="alert">@Html.ValidationMessage("Input.Name")@Html.ValidationSummary(true)</span></td>
+                        <td><label class="form-check"><input form="f" type="checkbox" name="Input.RequiresNote" value="true" checked="@i.RequiresNote" class="form-check-input" /> Bắt buộc ghi thêm</label></td>
+                        <td><label class="form-check"><input form="f" type="checkbox" name="Input.IsActive" value="true" checked="@i.IsActive" class="form-check-input" /> Đang dùng</label></td>
+                        <td class="acts"><button form="f" class="btn btn-sm btn-primary">Lưu</button><a class="btn btn-sm btn-link" href="/admin/catalog/reasons">Thôi</a></td>
+                    </tr>
+                }
+                else
+                {
+                    <tr>
+                        <td class="num">@r.SortOrder</td><td><b>@r.Name</b></td><td>@(r.RequiresNote ? "Bắt buộc ghi thêm" : "Không bắt buộc")</td>
+                        <td><span class="tag @(r.IsActive ? "ok" : "")">@(r.IsActive ? "Đang dùng" : "Ngưng dùng")</span></td>
+                        <td class="acts">@if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/catalog/reasons?edit=@r.Id" aria-label="Sửa @r.Name">Sửa</a>}</td>
+                    </tr>
+                }
+            }
+            @if (!rows.Any()) {<tr><td colspan="5" class="empty">Chưa có lý do nào.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+</div>

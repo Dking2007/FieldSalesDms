@@ -1,0 +1,12 @@
+# Sao lưu hằng đêm (deploy/backup/backup.sh). Chạy tay: sudo systemctl start fieldsales-backup; xem: journalctl -u fieldsales-backup
+[Unit]
+Description=FieldSalesDms - sao lưu CSDL và tệp, tự khôi phục thử, mã hóa
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fieldsalesdms/current/deploy/backup/backup.sh
+Nice=10
+IOSchedulingClass=idle
+SyslogIdentifier=fieldsales-backup

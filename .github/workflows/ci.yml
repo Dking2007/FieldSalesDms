@@ -1,0 +1,69 @@
+# Build và test khi mở/cập nhật PR và khi đẩy lên main (không chạy cho mọi nhánh, để tiết kiệm phút chạy).
+# Thứ Hai hằng tuần chỉ chạy lại bước quét thư viện có lỗ hổng (security.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build-test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Không có tệp bí mật trong repo
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -E '(^|/)\.env$|\.(pfx|pem|p12)$|(^|/)backup\.pass$|(^|/)secrets\.json$|appsettings\..*\.local\.json$'; then
+            echo "::error::Có tệp bí mật trong repo"; exit 1
+          fi
+          if git grep -nE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' -- ':!*.md'; then
+            echo "::error::Có khóa riêng trong repo"; exit 1
+          fi
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release -warnaserror
+      # Testcontainers dùng Docker có sẵn trên ubuntu-latest; test hiệu năng và thử tải tự bỏ qua (cần FIELDSALES_PERF=1)
+      - run: dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: "**/TestResults/*.trx"
+          retention-days: 7
+
+  vulnerable-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - name: Thư viện có lỗ hổng đã biết thì báo đỏ
+        run: |
+          set -euo pipefail
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -qi "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::Có thư viện có lỗ hổng"; exit 1
+          fi

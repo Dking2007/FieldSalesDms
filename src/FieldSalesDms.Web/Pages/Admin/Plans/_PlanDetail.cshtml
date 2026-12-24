@@ -1,0 +1,30 @@
+@model FieldSalesDms.Web.Pages.Admin.Plans.IndexModel.DetailView
+@inject IClock Clock
+@{
+    var p = Model.Plan;
+    var week = WeekMath.WeekStartOf(p.Days[0].Date);
+}
+<div class="plan-detail">
+    <h2>@p.RepName</h2>
+    <p class="muted mb-2">
+        @PlanService.StatusLabel(p.Status, p.IsLate)@if (p.SubmittedAtUtc is { } at) {<text> lúc @PlanService.When(Clock, at)</text>}.
+        @if (p.RevisionNo > 0) {<text> Đã sửa @p.RevisionNo lần sau khi trình@(p.LastEditedAtUtc is { } le ? $", lần cuối {PlanService.When(Clock, le)}" : "").</text>}
+    </p>
+    <table class="table table-sm plan-cmp">
+        <thead><tr><th scope="col">Ngày</th><th scope="col">Bản trình</th><th scope="col">Hiện tại</th></tr></thead>
+        <tbody>
+        @foreach (var d in p.Days)
+        {
+            <tr class="@(d.Changed ? "chg" : "")">
+                <th scope="row">@WeekMath.DayLabel(d.Date)@if (d.Changed) {<small class="d-block">đã đổi</small>}</th>
+                <td>@if (d.Submitted is { } sv) {<b>@sv.Label</b>@if (sv.Outlets.Count > 0) {<small class="d-block muted">@string.Join(", ", sv.Outlets)</small>}} else {<span class="muted">Chưa trình</span>}</td>
+                <td><b>@d.Current.Label</b>@if (d.Current.Outlets.Count > 0) {<small class="d-block muted">@string.Join(", ", d.Current.Outlets)</small>}</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    @if (Model.CanExport)
+    {
+        <a class="btn btn-outline-primary btn-sm" href="/admin/ke-hoach?handler=Export&tuan=@week.ToString("yyyy-MM-dd")&chuyenVien=@p.RepId">Xuất kế hoạch của @p.RepName</a>
+    }
+</div>

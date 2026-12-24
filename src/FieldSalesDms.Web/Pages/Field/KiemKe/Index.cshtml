@@ -1,0 +1,114 @@
+@page "/field/kiem-ke"
+@model FieldSalesDms.Web.Pages.Field.KiemKe.IndexModel
+@inject IClock Clock
+@{
+    var f = Model.Form;
+    ViewData["Back"] = "/field/hang";
+    ViewData["BackText"] = "Hàng";
+    ViewData["Title"] = $"Kiểm kê T{f.Month}";
+    ViewData["Sub"] = f.Submitted is null ? $"Hạn nộp {f.Deadline:dd/MM} · chỉ sửa chỗ lệch" : $"Đã nộp {Clock.ToLocal(f.Submitted.SubmittedAtUtc):HH:mm dd/MM}";
+}
+@if (TempData["Ok"] is string ok) {<p class="f-closed" role="status"><partial name="_Icon" model="@("check")" /> @ok</p>}
+@if (f.Submitted is { } done)
+{
+    @if (done.IsLate) {<p class="f-alert">Nộp sau hạn @f.Deadline.ToString("dd/MM").</p>}
+    <section class="f-card">
+        <ul class="f-count">
+            @foreach (var l in f.Lines)
+            {
+                var diff = (l.CountedQuantity ?? l.BookQuantity) - l.BookQuantity;
+                <li class="@(diff != 0 ? "diff" : "")"><span><b>@l.ProductName</b><small>Sổ sách @l.BookQuantity.ToString("N0")@(diff != 0 ? $" · lệch {diff:+#;−#}" : "")</small></span><b class="num">@((l.CountedQuantity ?? 0).ToString("N0"))</b></li>
+            }
+        </ul>
+    </section>
+    @if (Model.Settlement is { } se && (se.Status != SettlementStatus.Draft || se.Lines.Any(l => l.Difference != 0)))
+    {
+        <h2 class="f-lb">Đối chiếu tháng @se.Month.ToString("00")/@se.Year</h2>
+        <section class="f-card" data-settlement>
+            <p class="m-0"><b>@(se.Status switch { SettlementStatus.Draft => "Tổng hợp đang xem", SettlementStatus.WaitingRep => "Chờ bạn ký xác nhận", SettlementStatus.Signed => "Đã ký, chờ duyệt", _ => "Đã duyệt" })</b></p>
+            <ul class="f-count">
+                @foreach (var l in se.Lines.OrderBy(l => l.Product.SortOrder).ThenBy(l => l.Product.Name))
+                {
+                    <li class="@(l.Difference != 0 ? "diff" : "")"><span><b>@l.Product.Name</b><small>Phải còn @l.BookClosing.ToString("N0") · đếm @l.Counted.ToString("N0")@(l.Difference != 0 ? $" · lệch {l.Difference:+#;−#}" : "")@(l.Corrected != 0 ? " · đã điều chỉnh" : "")</small></span></li>
+                }
+            </ul>
+            @if (se.Explanation is { } why) {<p class="m-0 mt-2"><small>Giải trình: @why</small></p>}
+        </section>
+        <p class="f-err" role="alert" hidden="@(Model.Error is null)">@Model.Error</p>
+        @if (se.Status is SettlementStatus.Draft or SettlementStatus.WaitingRep && se.Lines.Any(l => l.Difference != 0))
+        {
+            <form method="post" asp-page-handler="Explain" asp-route-id="@se.Id" class="f-visit">
+                <input type="hidden" name="thang" value="@($"{f.Year}-{f.Month:00}")" />
+                <label class="f-lb" for="gt">Giải trình chênh lệch</label>
+                <textarea id="gt" name="giaiTrinh" class="form-control" rows="3" maxlength="1000">@se.Explanation</textarea>
+                <button type="submit" class="btn btn-outline-primary f-big w-100 mt-2">Gửi giải trình</button>
+            </form>
+        }
+        @if (se.Status == SettlementStatus.WaitingRep)
+        {
+            <form method="post" asp-page-handler="Sign" asp-route-id="@se.Id" class="f-visit" novalidate>
+                <input type="hidden" name="thang" value="@($"{f.Year}-{f.Month:00}")" />
+                <input type="hidden" name="Signature" data-sign-value />
+                <h2 class="f-lb">Ký xác nhận đối chiếu tháng</h2>
+                <div class="f-sign">
+                    <canvas data-sign width="600" height="200" aria-label="Ô ký tay"></canvas>
+                    <button type="button" class="btn btn-outline-secondary f-sign-x" data-sign-clear>Xóa</button>
+                </div>
+                <p class="f-err" data-sign-err hidden>@SettlementService.NeedSettlementSignature</p>
+                <div class="f-foot"><button type="submit" class="btn btn-primary f-big">Ký xác nhận</button></div>
+            </form>
+        }
+    }
+    <a class="btn btn-outline-primary f-big w-100" href="/field/hang">Về Hàng</a>
+}
+else if (!f.CanSubmit)
+{
+    <section class="f-card"><p class="m-0">@SettlementService.NotOpenYet(f.Opens). Hạn nộp hết ngày @f.Deadline.ToString("dd/MM").</p></section>
+    <a class="btn btn-outline-primary f-big w-100" href="/field/hang">Về Hàng</a>
+}
+else
+{
+    @if (f.IsLate) {<p class="f-alert">Đã quá hạn @f.Deadline.ToString("dd/MM"), vẫn nộp được nhưng ghi là nộp trễ.</p>}
+    <form method="post" class="f-visit" novalidate>
+        <input type="hidden" name="thang" value="@($"{f.Year}-{f.Month:00}")" />
+        <p class="f-note">Số đã điền sẵn bằng sổ sách. Đếm hàng thực tế, dòng nào khác thì bấm − / + hoặc gõ số.</p>
+        @if (f.Lines.Count == 0) {<section class="f-card"><p class="m-0">Tháng này bạn không có hàng nào để kiểm.</p></section>}
+        <ul class="f-count" data-count>
+            @foreach (var l in f.Lines)
+            {
+                var counted = Model.Counted.TryGetValue(l.ProductId, out var c) ? c : l.BookQuantity;
+                var changed = Model.Changed.Contains(l.ProductId);
+                <li class="@(counted != l.BookQuantity ? "diff" : "") @(changed ? "chg" : "")" data-book="@l.BookQuantity">
+                    <partial name="/Pages/Field/_ProductMark.cshtml" model="(l.ProductName, l.ProductId)" />
+                    <span><b>@l.ProductName</b><small>Sổ sách @l.BookQuantity.ToString("N0")<span data-diff>@(counted != l.BookQuantity ? $" · lệch {counted - l.BookQuantity:+#;−#}" : "")</span>@(changed ? " · vừa đổi" : "")</small></span>
+                    <input type="hidden" name="Book[@l.ProductId]" value="@l.BookQuantity" />
+                    <span class="f-step">
+                        <button type="button" class="btn btn-outline-secondary" data-step="-1" aria-label="Bớt 1 @l.ProductName">−</button>
+                        <input class="form-control num" name="Counted[@l.ProductId]" value="@counted" inputmode="numeric" pattern="[0-9]*" aria-label="Số đếm được @l.ProductName" />
+                        <button type="button" class="btn btn-outline-secondary" data-step="1" aria-label="Thêm 1 @l.ProductName">+</button>
+                    </span>
+                </li>
+            }
+        </ul>
+        <input type="hidden" name="Signature" data-sign-value />
+        <h2 class="f-lb">Ký tay xác nhận</h2>
+        <div class="f-sign">
+            <canvas data-sign width="600" height="200" aria-label="Ô ký tay"></canvas>
+            <button type="button" class="btn btn-outline-secondary f-sign-x" data-sign-clear>Xóa</button>
+        </div>
+        <p class="f-err" data-sign-err hidden>@SettlementService.NeedSignature</p>
+        <p class="f-err" role="alert" hidden="@(Model.Error is null)">@Model.Error</p>
+        <div class="f-foot"><button type="submit" class="btn btn-primary f-big">Ký và nộp</button></div>
+    </form>
+}
+@section Scripts {
+    @if (Model.Settlement?.Status == SettlementStatus.WaitingRep && f.Submitted is not null)
+    {
+        <script src="~/js/signature.js" asp-append-version="true"></script>
+    }
+    @if (f.Submitted is null && f.CanSubmit)
+    {
+        <script src="~/js/signature.js" asp-append-version="true"></script>
+        <script src="~/js/stock-count.js" asp-append-version="true"></script>
+    }
+}

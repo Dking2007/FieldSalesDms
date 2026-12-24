@@ -1,0 +1,26 @@
+@page "/account/login"
+@model FieldSalesDms.Web.Pages.Account.LoginModel
+@{ ViewData["Title"] = "Đăng nhập"; }
+<h1>Đăng nhập</h1>
+<form method="post" class="vstack gap-3" novalidate>
+    <input type="hidden" asp-for="ReturnUrl" />
+    @if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+    <div>
+        <label asp-for="Phone" class="form-label">Số điện thoại</label>
+        <div class="auth-in"><partial name="_Icon" model="@("call")" /><input asp-for="Phone" class="form-control form-control-lg" inputmode="tel" autocomplete="username" placeholder="Ví dụ 0912 345 678" /></div>
+    </div>
+    <div>
+        <label asp-for="Password" class="form-label">Mật khẩu</label>
+        <div class="pw auth-in">
+            <partial name="_Icon" model="@("lock")" />
+            <input asp-for="Password" class="form-control form-control-lg" autocomplete="current-password" />
+            <button type="button" class="pw-show" data-pw-toggle aria-label="Hiện mật khẩu">Hiện</button>
+        </div>
+    </div>
+    <div class="form-check">
+        <input asp-for="Remember" class="form-check-input" />
+        <label asp-for="Remember" class="form-check-label">Ghi nhớ trên máy này</label>
+    </div>
+    <button class="btn btn-primary btn-lg w-100">Đăng nhập</button>
+    <p class="muted text-center m-0">Quên mật khẩu? Gọi Giám sát phân hiệu để được cấp lại.</p>
+</form>

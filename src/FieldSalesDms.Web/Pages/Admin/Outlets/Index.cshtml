@@ -1,0 +1,44 @@
+@page "/admin/outlets"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.IndexModel
+@{ ViewData["Title"] = "Danh sách điểm bán"; ViewData["Sub"] = "Thông tin liên hệ, địa chỉ, người phụ trách; nhập và xuất Excel."; var f = Model.F; }
+@section Tools {<partial name="_ListSwitch" model="true" />}
+<div id="list">
+    <div class="bar">
+        <form method="get" class="filters" hx-get="/admin/outlets" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input delay:300ms">
+            <input id="q" type="search" name="Q" value="@f.Q" class="form-control" placeholder="Tìm tên, chủ, số điện thoại" aria-label="Tìm điểm bán" autocomplete="off" />
+            @if (Model.Branches.Count > 1)
+            {
+                <select id="b" name="BranchId" class="form-select" aria-label="Phân hiệu"><option value="">Tất cả phân hiệu</option>@foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(b.Id == f.BranchId)">@b.Name</option>}</select>
+            }
+            <select id="a" name="SalesAreaId" class="form-select" aria-label="Khu vực"><option value="">Mọi khu vực</option>@foreach (var a in Model.Areas) {<option value="@a.Id" selected="@(a.Id == f.SalesAreaId)">@a.Name</option>}</select>
+            <select id="r" name="RepId" class="form-select" aria-label="Chuyên viên"><option value="">Mọi chuyên viên</option>@foreach (var r in Model.Reps) {<option value="@r.Id" selected="@(r.Id == f.RepId)">@r.FullName</option>}</select>
+            <select id="t" name="Type" class="form-select" aria-label="Loại"><option value="">Mọi loại</option>@foreach (var t in Enum.GetValues<OutletType>()) {<option value="@t" selected="@(t == f.Type)">@Labels.Of(t)</option>}</select>
+            <label class="tog"><input type="checkbox" name="Unverified" value="true" checked="@f.Unverified" /><span>Chưa xác minh <b class="num">@Model.Counts.Unverified.ToString("N0")</b></span></label>
+            <label class="tog"><input type="checkbox" name="NoPin" value="true" checked="@f.NoPin" /><span>Chưa có vị trí <b class="num">@Model.Counts.NoPin.ToString("N0")</b></span></label>
+        </form>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="/admin/outlets@(Microsoft.AspNetCore.Http.QueryString.Create(HttpContext.Request.Query.Where(x => x.Key != "p")).Add("handler", "Export"))">Xuất Excel</a>
+            @if (Model.CanEdit) {<a class="btn btn-outline-primary" href="/admin/import/diem-ban">Nhập Excel</a><a class="btn btn-primary" href="/admin/outlets/new">Thêm điểm bán</a>}
+        </div>
+    </div>
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Điểm bán</th><th scope="col">Điện thoại</th><th scope="col">Xã, phường</th><th scope="col">Khu vực</th><th scope="col">Chuyên viên</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.Rows.Items)
+            {
+                <tr>
+                    <td><a href="/admin/outlets/@o.Id"><b>@o.Name</b></a><small class="muted d-block">@Labels.Of(o.Type)@(o.OwnerName is null ? "" : ", " + o.OwnerName)</small></td>
+                    <td class="num nw text-start">@(o.Phone is null ? "Chưa có" : PhoneNumber.Format(o.Phone))</td>
+                    <td>@o.Commune<small class="muted d-block">@o.Province</small></td>
+                    <td>@(o.Area ?? "Chưa có")</td>
+                    <td>@(o.Rep ?? "Chưa giao")</td>
+                    <td class="acts">@if (!o.IsVerified) {<span class="tag warn">Chưa xác minh</span>} @if (!o.HasPin) {<span class="tag">Chưa có vị trí</span>}</td>
+                </tr>
+            }
+            @if (Model.Rows.Total == 0) {<tr><td colspan="6" class="empty">@(f == new OutletFilter() ? "Chưa có điểm bán nào." : "Không có điểm bán nào khớp. Thử bỏ bớt điều kiện lọc.")</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "điểm bán")' />
+</div>

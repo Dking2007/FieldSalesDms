@@ -1,0 +1,127 @@
+@model FieldSalesDms.Web.Pages.Admin.IndexModel
+@* Thẻ việc của Giám sát. Chỉ xem và xử lý hàng chờ của chính mình; không có nút giao việc cho chuyên viên (BR-219).
+   Trên: thẻ ảnh điểm có nguy cơ, điểm mới, kế hoạch tuần. Dưới: các nhóm việc khác hai cột (design-system.md 6b),
+   trái là danh sách, phải là hồ sơ nhanh của điểm bán đang chọn (htmx, dùng lại phần xem nhanh của Danh sách điểm bán). *@
+@functions {
+    /// <summary>Mỗi vạch là một ngày từ lần mua cuối, quá 45 ngày thì thu nhỏ theo tỉ lệ để thanh không vỡ.</summary>
+    static (int Ok, int Late) Ticks(int cycle, int days)
+    {
+        var scale = Math.Max(1, days / 45.0);
+        var ok = Math.Max(1, (int)(Math.Min(cycle, days) / scale));
+        return (ok, Math.Max(0, (int)(days / scale) - ok));
+    }
+}
+@{
+    var todo = Model.Todo!;
+    var risk = todo.FirstOrDefault(g => g.Kind == TodoKind.AtRiskOutlets);
+    var fresh = todo.FirstOrDefault(g => g.Kind == TodoKind.UnverifiedOutlets);
+    var plans = Model.Plans!;
+    // Kế hoạch chưa trình đã nằm trong khối kế hoạch tuần, không lặp lại thành thẻ
+    var rest = todo.Where(g => g.Kind is not (TodoKind.AtRiskOutlets or TodoKind.UnverifiedOutlets or TodoKind.PlansNotSubmitted)).ToList();
+}
+@if (todo.Count == 0)
+{
+    <div class="card-b td-empty mb-3"><partial name="_Icon" model="@("check")" /><b>Không có việc tồn</b><span class="muted">Mọi hàng chờ trong phạm vi của bạn đã xử lý xong.</span></div>
+}
+@if (risk is not null)
+{
+    <div class="sech"><h2>@risk.Title</h2><span>@risk.Count.ToString("N0") điểm, điểm mua nhiều đứng trước. Mỗi vạch đỏ là một ngày trễ so với chu kỳ mua</span><a href="@risk.Href">Xem cả @risk.Count.ToString("N0") điểm</a></div>
+    <div class="tdg">
+        @foreach (var it in risk.Top.Take(4))
+        {
+            var shop = it.Shop!;
+            var late = shop is { DaysSinceSale: { } d, CycleDays: { } c } && d > c ? d - c : (int?)null;
+            <article class="tc">
+                <div class="tc-p"><partial name="~/Pages/Admin/Outlets/_Photo.cshtml" model='(shop.PhotoId, shop.PhotoPath, "tc-ph")' /><span class="tag bad">@(late is { } l ? $"Trễ {l} ngày" : shop.DaysSinceSale is { } ds ? $"{ds} ngày chưa mua" : "Chưa mua")</span></div>
+                <div class="tc-b"><b>@it.Title</b>
+                    @if (shop is { DaysSinceSale: { } days, CycleDays: { } cycle } && late is not null)
+                    {
+                        var (ok, over) = Ticks(cycle, days);
+                        <span class="cyc" role="img" aria-label="@days ngày chưa mua, thường @cycle ngày mua một lần" data-tt="@days ngày chưa mua|Thường @cycle ngày mua một lần">@for (var i = 0; i < ok + over; i++) {<i class="@(i < ok ? "o" : "l")"></i>}</span>
+                    }
+                    <p>@it.Detail</p>
+                    <div class="tc-f"><a class="btn btn-sm btn-outline-primary" href="@it.Href">Xem hồ sơ</a><small>@(shop.Rep is null ? "Chưa giao" : shop.Rep + " phụ trách")</small></div></div>
+            </article>
+        }
+    </div>
+}
+<div class="td2">
+    @if (fresh is not null)
+    {
+        <section>
+            <div class="sech"><h2>@fresh.Title</h2><span>@fresh.Count.ToString("N0") điểm, so ảnh để tránh thêm trùng</span><a href="@fresh.Href">Xem cả @fresh.Count.ToString("N0") điểm</a></div>
+            <div class="tdg two">
+                @foreach (var it in fresh.Top.Take(2))
+                {
+                    var (shop, twin) = (it.Shop!, it.Shop!.Twin);
+                    <article class="tc">
+                        <div class="tc-p"><partial name="~/Pages/Admin/Outlets/_Photo.cshtml" model='(shop.PhotoId, shop.PhotoPath, "tc-ph")' />
+                            @if (twin is not null) {<partial name="~/Pages/Admin/Outlets/_Photo.cshtml" model='(twin.FrontPhotoId, twin.FrontPhotoPath, "tc-ph")' /><small>Điểm mới</small><small class="rt">@twin.Name</small>}
+                            <span class="tag @(twin is null ? "ok" : "warn")">@(twin is null ? "Không thấy trùng" : "Có thể trùng")</span></div>
+                        <div class="tc-b"><b>@it.Title</b><p>@it.Detail</p>
+                            <div class="tc-f">
+                                @if (twin is null && Model.CanVerify)
+                                {
+                                    <form method="post" asp-page="/Admin/Outlets/Verify" asp-page-handler="Verify"><input type="hidden" name="id" value="@it.OutletId" /><button class="btn btn-sm btn-primary">Xác minh</button></form>
+                                }
+                                <a class="btn btn-sm @(twin is null ? "btn-outline-primary" : "btn-primary")" href="@it.Href">@(twin is null ? "Xem kỹ hơn" : "So hai điểm")</a></div></div>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+    @if (plans.Rows.Count > 0)
+    {
+        var (max, sent) = (Math.Max(1, plans.Rows.Max(r => r.Visits ?? 0)), plans.Rows.Count(r => r.Visits is not null));
+        <section>
+            <div class="sech"><h2>Kế hoạch ghé tuần @System.Globalization.ISOWeek.GetWeekOfYear(plans.Week.ToDateTime(TimeOnly.MinValue))</h2><span>@WeekMath.RangeLabel(plans.Week)</span></div>
+            <div class="card-b wkp">
+                @foreach (var (rep, n) in plans.Rows.Take(6))
+                {
+                    <div><b>@rep</b><span class="blt"><i style="width:@((n ?? 0) * 100 / max)%"></i></span><b class="num @(n is null ? "c-weak" : "")">@(n is null ? "Chưa trình" : $"{n} lượt")</b></div>
+                }
+                <p>@sent trong @plans.Rows.Count người đã trình.</p>
+                <a class="btn btn-sm btn-outline-primary" href="@plans.Href">Mở kế hoạch</a>
+            </div>
+        </section>
+    }
+</div>
+@if (rest.Count > 0)
+{
+    var first = rest.SelectMany(g => g.Top).FirstOrDefault(it => it.OutletId is not null)?.OutletId;
+    <div class="sech"><h2>Việc khác đang chờ</h2></div>
+    <div class="td-md@(first is null ? " td-one" : "")">
+        <div class="td-master" data-picks>
+            @foreach (var g in rest)
+            {
+                <section class="card-b td-card td-@g.Kind.ToString().ToLowerInvariant()" aria-labelledby="td-@g.Kind">
+                    <header class="td-h"><h2 id="td-@g.Kind">@g.Title</h2><b class="num td-n">@g.Count.ToString("N0")</b></header>
+                    <ul class="td-list">
+                        @foreach (var it in g.Top)
+                        {
+                            var sel = it.OutletId is not null && it.OutletId == first;
+                            <li class="@(it.Overdue ? "od" : null) @(sel ? "is-sel" : null)" data-pick="@(it.OutletId is null ? null : "")" aria-current="@(it.OutletId is null ? null : sel ? "true" : "false")">
+                                @if (it.OutletId is { } oid)
+                                {
+                                    <button type="button" class="td-pick" hx-get="/admin/diem-ban/danh-sach?handler=Peek&id=@oid" hx-target="#td-detail" aria-controls="td-detail"><b>@it.Title</b><small>@it.Detail</small></button>
+                                    <span class="td-act"><a class="btn btn-sm btn-link" href="@it.Href">Xử lý</a></span>
+                                }
+                                else
+                                {
+                                    <a class="td-go" href="@it.Href"><b>@it.Title</b><small>@it.Detail</small></a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <a class="td-more" href="@g.Href">@(g.Count > g.Top.Count ? $"Xem cả {g.Count:N0}" : "Mở danh sách")</a>
+                </section>
+            }
+        </div>
+        @if (first is not null)
+        {
+            <aside id="td-detail" class="card-b td-detail" aria-live="polite" aria-label="Điểm bán đang chọn" hx-get="/admin/diem-ban/danh-sach?handler=Peek&id=@first" hx-trigger="load">
+                <p class="muted m-0">Bấm một điểm bán bên trái để xem nhanh ở đây.</p>
+            </aside>
+        }
+    </div>
+}

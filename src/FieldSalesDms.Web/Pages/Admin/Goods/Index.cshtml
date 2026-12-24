@@ -1,0 +1,33 @@
+@page "/admin/hang-hoa"
+@model FieldSalesDms.Web.Pages.Admin.Goods.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@{
+    ViewData["Title"] = "Hàng hóa";
+    ViewData["Sub"] = Model.Tab == IndexModel.OnHand ? "Hàng trên tay từng chuyên viên, tính từ phiếu nhận, phiếu bán và phiếu điều chỉnh."
+        : "Hàng nhận từ nhà phân phối, bán ra điểm bán và còn trên tay chuyên viên.";
+}
+@section Tabs {<partial name="_GoodsTabs" model="(Model.Tab!, Model.CanTrace)" />}
+
+@section Tools {
+    @if (Model.Tab == IndexModel.Flow)
+    {
+        <nav class="period" aria-label="Kỳ xem">
+            @foreach (var (k, t) in new[] { ("tuan", "Tuần"), ("thang", "Tháng") }) {<a href="@Model.Link(period: k)" aria-current="@(Model.Period == k ? "true" : null)">@t</a>}
+        </nav>
+    }
+    <a class="btn btn-outline-primary" href="/admin/hang-hoa?handler=Export&tab=@Model.Tab&ky=@Model.Period&phanHieu=@BranchFilter.Arg(Model.BranchId)"><partial name="_Icon" model="@("dl")" />Xuất Excel</a>
+}
+<div class="bar">
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <partial name="_BranchFilter" model='new BranchChips(Model.Branches.Select(b => (b.Id, b.Name)).ToList(), Model.BranchId, Css: "m-0")' />
+    </div>
+</div>
+
+@if (Model.Tab == IndexModel.Flow)
+{
+    <partial name="_FlowTable" model="Model" />
+}
+else
+{
+    <partial name="_OnHandTable" model="Model" />
+}

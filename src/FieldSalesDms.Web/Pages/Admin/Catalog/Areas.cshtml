@@ -1,0 +1,101 @@
+@page "/admin/catalog/areas"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.AreasModel
+@{
+    ViewData["Title"] = "Khu vực bán hàng"; ViewData["Sub"] = "Gom các xã, phường thành khu vực có tên quen thuộc. Mỗi khu vực có một người phụ trách chính.";
+    var e = Model.Edit;
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<partial name="Catalog/_CatalogNav" />
+<div id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-select-oob="#flash" hx-swap="outerHTML show:none">
+    <div class="bar"><span class="muted num">@Model.Areas.Count khu vực</span>@if (Model.CanEdit && Model.Branches.Count > 0) {<a class="btn btn-primary" href="/admin/catalog/areas?edit=0">Thêm khu vực</a>}</div>
+    <div class="@(e is null ? "" : "split")">
+        <div class="card-t">
+            <table class="table align-middle m-0">
+                <thead><tr><th scope="col">Khu vực</th><th scope="col">Phân hiệu</th><th scope="col">Địa bàn</th><th scope="col">Người phụ trách</th><th scope="col"></th></tr></thead>
+                <tbody>
+                @foreach (var a in Model.Areas)
+                {
+                    var p = FieldSalesDms.Web.Pages.Admin.Catalog.AreasModel.Primary(a, Model.Today);
+                    <tr class="@(a.Id == e?.Id ? "sel" : null)">
+                        <td><b>@a.Name</b>@if (!a.IsActive) {<text> <span class="tag">Ngưng dùng</span></text>}</td>
+                        <td>@a.Branch.Name</td>
+                        <td title="@string.Join(", ", a.Communes.Select(c => c.Commune.Name))">@a.Communes.Count xã</td>
+                        <td>@if (p is null) {<span class="tag warn">Chưa có người</span>} else {@p.Rep.FullName<small class="muted d-block num">từ @p.FromDate.ToString("dd/MM/yyyy")</small>}</td>
+                        <td class="acts">@if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/catalog/areas?edit=@a.Id" aria-label="Sửa @a.Name">Sửa</a>}</td>
+                    </tr>
+                }
+                @if (Model.Areas.Count == 0) {<tr><td colspan="5" class="empty">@(Model.Branches.Count == 0 ? "Thêm phân hiệu trước, rồi chia khu vực." : "Chưa chia khu vực nào.")</td></tr>}
+                </tbody>
+            </table>
+        </div>
+        @if (e is not null)
+        {
+            var i = Model.Input ?? new SalesAreaInput(e.Id == 0 ? null : e.Id, e.Name, e.BranchId, e.Id == 0 ? Model.Areas.Count + 1 : e.SortOrder, e.IsActive, e.Communes.Select(c => c.CommuneId).ToArray());
+            var chosen = i.CommuneIds ?? [];
+            <div class="stack">
+                <form method="post" asp-page-handler="Save" class="card-b">
+                    <h2>@(e.Id == 0 ? "Khu vực mới" : e.Name)</h2>
+                    <div class="text-danger small" role="alert">@Html.ValidationSummary(true)</div>
+                    <input type="hidden" name="Input.Id" value="@i.Id" />
+                    <div class="row g-2">
+                        <div class="col-12"><label class="form-label" for="ar-n">Tên khu vực</label><input id="ar-n" name="Input.Name" value="@i.Name" class="form-control" maxlength="100" placeholder="Ví dụ: Yên Khánh – Kim Hải" /><span class="text-danger small">@Html.ValidationMessage("Input.Name")</span></div>
+                        <div class="col-8">
+                            <label class="form-label" for="ar-b">Phân hiệu</label>
+                            @if (e.Id == 0)
+                            {
+                                @* Đổi phân hiệu thì nạp lại danh sách xã của tỉnh đó *@
+                                <select id="ar-b" name="Input.BranchId" class="form-select" hx-get="/admin/catalog/areas" hx-params="edit,branch" hx-vals='{"edit":"0"}' data-param="branch">@foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(b.Id == e.BranchId)">@b.Name</option>}</select>
+                            }
+                            else
+                            {
+                                <input type="hidden" name="Input.BranchId" value="@e.BranchId" /><input id="ar-b" class="form-control" value="@e.Branch.Name" disabled />
+                            }
+                            <span class="text-danger small">@Html.ValidationMessage("Input.BranchId")</span>
+                        </div>
+                        <div class="col-4"><label class="form-label" for="ar-s">Thứ tự</label><input id="ar-s" type="number" name="Input.SortOrder" value="@i.SortOrder" class="form-control" /></div>
+                    </div>
+                    <fieldset class="mt-3">
+                        <legend class="form-label fs-6">Xã, phường</legend>
+                        <span class="text-danger small" role="alert">@Html.ValidationMessage("Input.CommuneIds")</span>
+                        <input type="search" class="form-control mb-2" placeholder="Tìm trong danh sách (không cần dấu)" aria-label="Tìm xã, phường" data-filter="#ar-c" />
+                        <div id="ar-c" class="checks">
+                            @foreach (var c in Model.Communes)
+                            {
+                                var on = chosen.Contains(c.Id);
+                                <label class="form-check" data-text="@c.SearchText"><input type="checkbox" class="form-check-input" name="Input.CommuneIds" value="@c.Id" checked="@on" disabled="@(c.TakenBy is not null && !on)" /> @c.Name @if (c.TakenBy is not null) {<small class="muted">thuộc @c.TakenBy</small>}</label>
+                            }
+                            @if (Model.Communes.Count == 0) {<p class="muted m-0">Tỉnh này chưa có danh mục xã, phường. Nạp ở tab Địa bàn.</p>}
+                        </div>
+                    </fieldset>
+                    <label class="form-check mt-3"><input type="checkbox" name="Input.IsActive" value="true" checked="@i.IsActive" class="form-check-input" /> Đang dùng</label>
+                    <div class="text-end mt-2"><a class="btn btn-link" href="/admin/catalog/areas">Thôi</a><button class="btn btn-primary">Lưu khu vực</button></div>
+                </form>
+                @if (e.Id != 0 && Model.CanAssign)
+                {
+                    var p = FieldSalesDms.Web.Pages.Admin.Catalog.AreasModel.Primary(e, Model.Today);
+                    <section class="card-b">
+                        <h2>Người phụ trách</h2>
+                        @if (Model.AssignError is not null) {<div class="text-danger" role="alert">@Model.AssignError</div>}
+                        <ul class="rows">
+                        @foreach (var x in e.Assignments.OrderByDescending(x => x.FromDate))
+                        {
+                            <li><span><b>@x.Rep.FullName</b> <span class="tag">@(x.Role == AreaRole.Primary ? "Chính" : "Phụ")</span><br /><small class="muted num">từ @x.FromDate.ToString("dd/MM/yyyy")@(x.ToDate is { } to ? " đến " + to.ToString("dd/MM/yyyy") : "")</small></span></li>
+                        }
+                        </ul>
+                        @if (p is null || Model.AllowSecondary)
+                        {
+                            <form method="post" asp-page-handler="Assign" class="row g-2">
+                                <input type="hidden" name="areaId" value="@e.Id" /><input type="hidden" name="role" value="@(p is null ? AreaRole.Primary : AreaRole.Secondary)" />
+                                <div class="col-7"><label class="form-label" for="as-r">Chuyên viên phụ trách @(p is null ? "chính" : "phụ")</label><select id="as-r" name="repId" class="form-select">@foreach (var r in Model.Reps) {<option value="@r.Id">@r.FullName</option>}</select></div>
+                                <div class="col-5"><label class="form-label" for="as-f">Từ ngày</label><input id="as-f" type="date" name="from" value="@Model.Today.ToString("yyyy-MM-dd")" class="form-control" /></div>
+                                <div class="col-12 text-end"><button class="btn btn-primary" disabled="@(Model.Reps.Count == 0)">Giao khu vực</button></div>
+                            </form>
+                            @if (Model.Reps.Count == 0) {<p class="muted m-0">Phân hiệu này chưa có chuyên viên nào.</p>}
+                        }
+                        @if (p is not null) {<p class="m-0"><button type="button" class="btn btn-outline-primary" disabled>Bàn giao</button> <span class="muted">Sắp có: chuyển khu vực cho người khác.</span></p>}
+                    </section>
+                }
+            </div>
+        }
+    </div>
+</div>

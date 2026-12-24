@@ -1,0 +1,135 @@
+@page "/admin/doi-ngu/kpi"
+@model FieldSalesDms.Web.Pages.Admin.Team.KpiModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = Model.IsYear ? $"Xếp loại & KPI năm {Model.Month.Year}" : $"Xếp loại & KPI tháng {Model.Month.Month}/{Model.Month.Year}";
+    ViewData["Sub"] = Model.IsYear ? "Điểm năm là trung bình các tháng, tính theo số ngày làm việc." : Model.StatusText + ". Số tạm tính cập nhật mỗi đêm, chốt khi chốt sổ.";
+    ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Đội ngũ", "/admin/doi-ngu"), ("Xếp loại & KPI", null) };
+    var b = Model.Board;
+    var colors = new Dictionary<string, string> { ["A"] = "#15803D", ["B"] = "#2A55BD", ["C"] = "#B45309", ["D"] = "#B91C1C" };
+}
+@section Scripts {
+    @if (Model.IsYear)
+    {
+        <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+        <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+        <script src="~/js/charts.js" asp-append-version="true"></script>
+    }
+}
+<div class="bar kpi-tools">
+    <div class="seg" role="group" aria-label="Xem theo">
+        <a href="@Model.Link(tab: "thang")" aria-current="@(Model.IsYear ? null : "true")">Tháng</a>
+        <a href="@Model.Link(tab: "nam")" aria-current="@(Model.IsYear ? "true" : null)">Năm</a>
+    </div>
+    <form method="get" class="filters">
+        @if (Model.IsYear) {<input type="hidden" name="tab" value="nam" />}
+        @if (Model.Grade is not null) {<input type="hidden" name="xl" value="@Model.Grade" />}
+        <input type="month" name="thang" class="form-control" style="max-width:180px" value="@Model.Month.ToString("yyyy-MM")" aria-label="Tháng" />
+        <input type="hidden" name="ph" value="@BranchFilter.Arg(Model.BranchId)" />
+        <button class="btn btn-outline-primary">Xem</button>
+    </form>
+    <partial name="_BranchFilter" model='new BranchChips(Model.Branches, Model.BranchId, "ph", Css: "m-0")' />
+</div>
+@section Tools {<a class="btn btn-outline-primary" href="@(Model.Link() + "&handler=Excel")"><partial name="_Icon" model="@("dl")" />Xuất Excel</a>}
+
+@if (!Model.IsYear)
+{
+    <div class="grades mb-3">
+        @foreach (var g in new[] { "A", "B", "C", "D" })
+        {
+            <a class="grade-tile" href="@Model.Link(grade: Model.Grade == g ? "" : g)" aria-current="@(Model.Grade == g ? "true" : null)" style="--c:@colors[g]">
+                <strong>@g</strong><span><b>@b.GradeCounts.GetValueOrDefault(g) người</b><small>@KpiLabels.GradeText(g)</small></span>
+            </a>
+        }
+    </div>
+    <div class="kpi-board wide">
+        <section class="card-t">
+            <table class="table align-middle m-0 kpi-heat">
+                <thead>
+                    <tr><th scope="col" colspan="4"></th>
+                        @foreach (var grp in b.Kpis.GroupBy(k => k.Group)) {<th scope="col" class="kg" colspan="@grp.Count()">@KpiLabels.Group(grp.Key), @grp.Sum(k => k.Weight) điểm</th>}
+                    </tr>
+                    <tr><th scope="col" class="text-end" data-sortable="asc" data-tt="Hạng|Bấm để xếp theo cột này">Hạng</th><th scope="col">Chuyên viên</th><th scope="col" class="text-end" data-sortable data-tt="Tổng điểm|Bấm để xếp theo cột này">Điểm</th><th scope="col">Loại</th>
+                        @foreach (var k in b.Kpis) {<th scope="col" class="kh" data-sortable data-tt="@k.Name|Trọng số @k.Weight|Bấm để xếp theo cột này">@k.Name</th>}
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in b.Rows)
+                {
+                    <tr>
+                        <td class="text-end num">@(r.Rank?.ToString() ?? "")
+                            @if (r.RankDelta is > 0) {<small class="up" title="Lên @r.RankDelta hạng so với tháng trước">▲@r.RankDelta</small>}
+                            else if (r.RankDelta is < 0) {<small class="down" title="Xuống @(-r.RankDelta) hạng so với tháng trước">▼@(-r.RankDelta)</small>}
+                        </td>
+                        <td class="who"><div class="who-av"><partial name="_Avatar" model="@((r.Name, r.Grade is "C" or "D" ? "warn" : null))" /><div><a href="/admin/doi-ngu/@r.RepId?thang=@Model.Month.ToString("yyyy-MM")"><b>@r.Name</b></a><small class="muted d-block">@r.Branch</small></div></div></td>
+                        <td class="text-end num"><b>@KpiLabels.Number(r.Total, "0.##")</b></td>
+                        <td>@if (r.IsNewRep) {<span class="tag info" title="Chuyên viên mới, chưa xếp hạng">Mới</span>} @if (r.Grade is { } g) {<span class="grade-b" style="--c:@colors[g]">@g</span>}</td>
+                        @foreach (var k in b.Kpis)
+                        {
+                            var v = r.Scores.GetValueOrDefault(k.Code);
+                            <td class="hcell @KpiLabels.Heat(v)" title="@r.Name · @k.Name: @(v is null ? "chưa có điểm" : KpiLabels.Number(v, "0.##") + " điểm")">@KpiLabels.Number(v, "0")</td>
+                        }
+                    </tr>
+                }
+                @if (b.Rows.Count == 0) {<tr><td colspan="@(4 + b.Kpis.Count)" class="empty">Chưa có điểm của tháng này. Điểm tạm tính có sau đêm đầu tiên có phiếu đơn.</td></tr>}
+                </tbody>
+            </table>
+        </section>
+        <aside class="card-b">
+            <h2>Xếp hạng phân hiệu</h2>
+            <p class="muted small">Trung bình điểm của chuyên viên, tính theo ngày làm việc; chuyên viên mới chưa tính.</p>
+            <ol class="rank-list">
+                @foreach (var br in b.Branches)
+                {
+                    <li><a href="@Model.Link(branch: br.BranchId)">@br.Name</a><b class="num">@KpiLabels.Number(br.Score, "0.##")</b><small class="muted">@br.Reps người</small></li>
+                }
+            </ol>
+            @if (b.Branches.Count == 0) {<p class="muted">Chưa có số.</p>}
+        </aside>
+    </div>
+    <div class="legend mt-2"><span><i class="hm5"></i>từ 100</span><span><i class="hm4"></i>85 đến 99</span><span><i class="hm3"></i>70 đến 84</span><span><i class="hm2"></i>55 đến 69</span><span><i class="hm1"></i>dưới 55</span>
+        <span class="muted">Mỗi tiêu chí tối đa 120 điểm. Chuyên viên mới vẫn có điểm nhưng chưa xếp hạng. Bấm tên để mở hồ sơ.</span></div>
+}
+else
+{
+    var y = Model.Year!;
+    var chart = new
+    {
+        type = "line",
+        labels = Enumerable.Range(1, 12).Select(m => "T" + m),
+        datasets = y.Branches.Select(br => new { label = br.Name, data = br.Months }),
+    };
+    <div class="kpi-board">
+        <section class="card-b">
+            <h2>Điểm từng tháng theo phân hiệu</h2>
+            <div style="height:260px"><canvas data-chart="@JsonSerializer.Serialize(chart)" aria-label="Biểu đồ điểm 12 tháng theo phân hiệu" role="img"></canvas></div>
+        </section>
+        <aside class="card-b">
+            <h2>Lũy kế doanh thu</h2>
+            @if (y.Cumulative is { } c)
+            {
+                <p class="muted small">Từ 01/01 đến hết ngày @c.AsOf.ToString("dd/MM"), so với cùng kỳ năm trước trên cùng các điểm bán.</p>
+                <p class="big num">@KpiLabels.Number(c.Revenue, "#,##0") đ</p>
+                <p>Cùng kỳ năm trước: <b class="num">@KpiLabels.Number(c.LastYear, "#,##0") đ</b>@if (c.PctVsLastYear is { } pct) {<text>, bằng <b>@KpiLabels.Number(pct, "0.#")%</b></text>}</p>
+            }
+            else {<p class="muted">Năm này chưa có ngày nào đã qua.</p>}
+        </aside>
+    </div>
+    <section class="card-t mt-3">
+        <table class="table align-middle m-0 kpi-heat">
+            <thead><tr><th scope="col">Chuyên viên</th>@for (var m = 1; m <= 12; m++) {<th scope="col" class="kh">T@(m)</th>}<th scope="col" class="text-end">Điểm năm</th><th scope="col">Tốt nhất</th><th scope="col">Kém nhất</th></tr></thead>
+            <tbody>
+            @foreach (var r in y.Rows)
+            {
+                <tr>
+                    <td><a href="/admin/doi-ngu/@r.RepId"><b>@r.Name</b></a><small class="muted d-block">@r.Branch</small></td>
+                    @foreach (var v in r.Months) {<td class="hcell @KpiLabels.Heat(v)">@KpiLabels.Number(v, "0")</td>}
+                    <td class="text-end num"><b>@KpiLabels.Number(r.YearScore, "0.##")</b></td>
+                    <td>@(r.BestMonth is { } bm ? "Tháng " + bm : "–")</td><td>@(r.WorstMonth is { } wm ? "Tháng " + wm : "–")</td>
+                </tr>
+            }
+            @if (y.Rows.Count == 0) {<tr><td colspan="16" class="empty">Năm này chưa có điểm.</td></tr>}
+            </tbody>
+        </table>
+    </section>
+}

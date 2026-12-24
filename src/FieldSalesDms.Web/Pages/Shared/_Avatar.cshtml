@@ -1,0 +1,7 @@
+@model (string Name, string? Tone)
+@* Ô tròn chữ cái đầu của họ và tên (mẫu design/parts/base.css .av), cùng lớp .ava với Đội ngũ, Kế hoạch tuần.
+   Tone: ok, warn, bad, mute hoặc một mã màu; bỏ trống là màu chính. *@
+@{
+    var color = Model.Tone switch { null or "" => "var(--primary)", "ok" => "#047857", "warn" => "#B45309", "bad" => "#B91C1C", "mute" => "#64748B", var c => c };
+}
+<i class="ava" style="--c:@color" aria-hidden="true">@TeamMember.InitialsOf(Model.Name)</i>

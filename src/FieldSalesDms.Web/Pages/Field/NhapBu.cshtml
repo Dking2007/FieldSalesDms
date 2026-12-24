@@ -1,0 +1,45 @@
+@page "/field/nhap-bu"
+@model FieldSalesDms.Web.Pages.Field.NhapBuModel
+@{
+    ViewData["Back"] = "/field";
+    ViewData["BackText"] = "Hôm nay";
+    ViewData["Title"] = "Nhập bù";
+    ViewData["Sub"] = "Quên lập phiếu lúc ghé điểm";
+}
+<p class="f-note">Nhập bù không lấy vị trí, phiếu ghi "Nhập bù". Chỉ nhập được cho những ngày chưa chốt.</p>
+@if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+<form method="get" class="f-backfill">
+    <h2 class="f-lb">Ngày ghé</h2>
+    <fieldset class="f-reasons" aria-label="Ngày ghé">
+        @foreach (var d in Model.Days)
+        {
+            <label><input type="radio" name="ngay" value="@d.Date.ToString("yyyy-MM-dd")" checked="@(d.Date == Model.Day)" disabled="@d.Closed" data-autosubmit /><span>@d.Label@(d.Closed ? " (đã chốt)" : "")</span></label>
+        }
+    </fieldset>
+    @if (Model.Day is not null)
+    {
+        <label class="f-lb d-block" for="gio">Giờ ghé</label>
+        <input class="form-control f-search" type="time" id="gio" name="gio" value="@Model.Time" step="60" required />
+        <h2 class="f-lb">Điểm bán</h2>
+        <div class="f-find">
+            <input class="form-control f-search" type="search" name="q" value="@Model.Q" placeholder="Tên, chủ, số điện thoại, không cần dấu" aria-label="Tìm điểm bán" autocomplete="off" />
+            <button class="btn btn-primary f-big">Tìm</button>
+        </div>
+    }
+</form>
+@if (Model.Day is not null)
+{
+    @if (Model.Outlets.Count == 0)
+    {
+        <p class="f-card muted">Không có điểm nào. Tìm theo tên điểm bán ở ô trên.</p>
+    }
+    else
+    {
+        <ul class="f-list">
+            @foreach (var o in Model.Outlets)
+            {
+                <li><a class="f-row" href="@Model.Link(o.Id)" data-time-from="#gio"><span class="f-list-t"><b>@o.Name</b><small>@o.Sub</small></span><span class="tag warn">Nhập bù</span></a></li>
+            }
+        </ul>
+    }
+}

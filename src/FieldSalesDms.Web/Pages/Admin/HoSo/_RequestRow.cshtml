@@ -1,0 +1,18 @@
+@model (FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel Page, SupplementRow Row)
+@{
+    var (m, r) = Model;
+    var on = m.Selected?.Row.Id == r.Id;
+    var days = r.DueDate.DayNumber - m.Today.DayNumber;
+    var (cls, text) = r.Status switch
+    {
+        SupplementStatus.Closed => ("muted", "Đã đóng"),
+        SupplementStatus.Responded => ("text-success", "Đã bổ sung, chờ xem"),
+        _ when r.IsOverdue => ("text-danger badge-late", $"Quá hạn {-days} ngày"),
+        SupplementStatus.Returned => ("text-warning", days == 0 ? "Trả lại, hạn hôm nay" : $"Trả lại, còn {days} ngày"),
+        _ => ("", days == 0 ? "Hạn hôm nay" : $"Còn {days} ngày"),
+    };
+}
+<a class="rv-item @(on ? "on" : "")" href="@m.Link(id: r.Id)" aria-current="@(on ? "true" : null)">
+    <span><b>@r.Subject</b><small>@r.RepName · @ComplianceText.Label(r.Issue)</small></span>
+    <small class="@cls text-end">@text@if (r.EscalatedAtUtc is not null && r.IsOverdue) {<br /><span>đã báo Giám sát</span>}</small>
+</a>

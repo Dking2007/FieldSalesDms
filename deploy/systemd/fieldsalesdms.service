@@ -1,0 +1,39 @@
+# Dịch vụ FieldSalesDms (docs/deploy.md mục 6). Cài: sudo install -m 644 fieldsalesdms.service /etc/systemd/system/
+[Unit]
+Description=FieldSalesDms - quản lý doanh số và giám sát thị trường
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=fieldsales
+Group=fieldsales
+WorkingDirectory=/opt/fieldsalesdms/current
+ExecStart=/usr/bin/dotnet /opt/fieldsalesdms/current/FieldSalesDms.Web.dll
+EnvironmentFile=/etc/fieldsalesdms/fieldsalesdms.env
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=TZ=UTC
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGINT
+SyslogIdentifier=fieldsalesdms
+# Hạn chế quyền: chỉ ghi được thư mục dữ liệu và log
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/fieldsalesdms /var/log/fieldsalesdms
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

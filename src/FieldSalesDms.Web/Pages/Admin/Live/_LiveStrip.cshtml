@@ -1,0 +1,8 @@
+@model LiveTotals
+@{ var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); }
+<div class="stat"><span>Bán hôm nay</span><b class="num">@Model.Sold.ToString("N0", vi) <small>bao</small></b></div>
+<div class="stat"><span>Phiếu đơn</span><b class="num">@Model.Visits.ToString("N0", vi) <small>phiếu, @Model.SoldVisits.ToString("N0", vi) có bán</small></b></div>
+<div class="stat"><span>Điểm rải</span><b class="num">@Model.SpreadOutlets.ToString("N0", vi) <small>điểm</small></b></div>
+<div class="stat"><span>Nhập từ nhà phân phối</span><b class="num">@Model.Received.ToString("N0", vi) <small>bao · @Model.ReceiptCount lượt</small></b></div>
+<div class="stat"><span>Doanh thu</span><b class="num">@((Model.Revenue / 1_000_000m).ToString("N1", vi)) <small>triệu đồng</small></b></div>
+<div class="stat"><span>Đang hoạt động</span><b class="num">@Model.Active <small>/ @Model.Reps chuyên viên</small></b></div>

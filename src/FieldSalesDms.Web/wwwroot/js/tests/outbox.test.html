@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="xsrf" content="thu"><title>Thử hàng đợi phiếu</title></head>
+<body>
+<pre id="out">Đang chạy…</pre>
+<script src="/js/draft.js"></script>
+<script>
+  // outbox.js dùng IndexedDB thật của trình duyệt (CSDL riêng "fieldsales-test"), fetch giả. Đọc dòng cuối "PASS n/n".
+  window.BsOutboxDb = 'fieldsales-test';
+  indexedDB.deleteDatabase('fieldsales-test');
+</script>
+<script src="/js/outbox.js"></script>
+<script>
+  (async () => {
+    const results = [], assert = (name, ok) => results.push((ok ? 'ok   ' : 'FAIL ') + name);
+    const api = BsOutbox._api;
+    const calls = [];
+    let plan = [];
+    const reply = (status, body) => new Response(JSON.stringify(body || {}), { status, headers: { 'Content-Type': 'application/json' } });
+    api._fetch = async (url) => { calls.push(url); const next = plan.shift(); if (next === 'net') throw new TypeError('mất mạng'); return next || reply(200, { id: 'anh-1' }); };
+    const reset = async () => { await BsOutbox.clearAll(); calls.length = 0; plan = []; };
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    await sleep(50);
+
+    // (a) thứ tự gửi điểm mới → phiếu nhận → phiếu đơn, dù phiếu đơn lập trước
+    await reset(); plan = ['net'];
+    await BsOutbox.enqueue('visit', { clientId: 'v1' });
+    await sleep(5);
+    for (const k of ['receipt', 'outlet']) { plan = ['net']; await BsOutbox.enqueue(k, { clientId: k + '1' }); await sleep(5); }
+    const db = await new Promise((ok) => { const r = indexedDB.open('fieldsales-test', 1); r.onsuccess = () => ok(r.result); });
+    await new Promise((ok) => { const t = db.transaction('outbox', 'readwrite'), s = t.objectStore('outbox'); s.getAll().onsuccess = (e) => e.target.result.forEach((x) => { x.nextAt = 0; s.put(x); }); t.oncomplete = ok; });
+    calls.length = 0; plan = [];
+    await BsOutbox.flush();
+    assert('thứ tự outlet → receipt → visit', calls.join(',') === '/field/api/outlets,/field/api/receipts,/field/api/visits');
+
+    // (b) 503 hai lần rồi 200: bản ghi bị xóa, đã thử 2 lần
+    await reset(); plan = [reply(503)];
+    await BsOutbox.enqueue('visit', { clientId: 'v2' });
+    const bump = async () => new Promise((ok) => { const t = db.transaction('outbox', 'readwrite'), s = t.objectStore('outbox'); s.get('v2').onsuccess = (e) => { const x = e.target.result; if (x) { x.nextAt = 0; s.put(x); } }; t.oncomplete = ok; });
+    await bump(); plan = [reply(503)]; await BsOutbox.flush();
+    const mid = (await BsOutbox.items())[0];
+    assert('503 hai lần thì attempts == 2', mid && mid.attempts === 2);
+    await bump(); plan = [reply(200, { outcome: 'Created' })]; await BsOutbox.flush();
+    assert('200 thì xóa khỏi hàng đợi', (await BsOutbox.pendingCount()) === 0);
+
+    // (c) 422: giữ lại, state error, không tự thử lại
+    await reset(); plan = [reply(422, { error: 'Chỉ còn 30 bao Sản phẩm A.' })];
+    await BsOutbox.enqueue('visit', { clientId: 'v3' });
+    const bad = (await BsOutbox.items())[0];
+    assert('422 thì state error kèm câu báo', bad.state === 'error' && bad.lastError === 'Chỉ còn 30 bao Sản phẩm A.');
+    calls.length = 0; await BsOutbox.flush();
+    assert('422 không tự gửi lại', calls.length === 0);
+
+    // (d) thời gian chờ giữa các lần thử
+    assert('nextDelay(3) = 8 giây', BsOutbox.nextDelay(3, () => 0.5) === 8000);
+    assert('nextDelay(20) tối đa 300 giây', BsOutbox.nextDelay(20, () => 0.5) === 300000);
+
+    // (e) ảnh đã có mã thì không gửi lại ảnh
+    await reset(); plan = [reply(200, { id: 'anh-9' }), 'net'];
+    await BsOutbox.enqueue('visit', { clientId: 'v5' }, { blob: new Blob(['x'], { type: 'image/jpeg' }), thumb: null, meta: null });
+    const kept = (await BsOutbox.items())[0];
+    assert('ảnh gửi xong thì nhớ mã ảnh', kept && kept.photoId === 'anh-9');
+    await new Promise((ok) => { const t = db.transaction('outbox', 'readwrite'), s = t.objectStore('outbox'); s.get('v5').onsuccess = (e) => { const x = e.target.result; x.nextAt = 0; s.put(x); }; t.oncomplete = ok; });
+    calls.length = 0; plan = [reply(200, {})]; await BsOutbox.flush();
+    assert('lần sau chỉ gửi phiếu, không gửi lại ảnh', calls.join(',') === '/field/api/visits');
+
+    const pass = results.filter((r) => r.startsWith('ok')).length;
+    document.getElementById('out').textContent = results.join('\n') + `\n${pass === results.length ? 'PASS' : 'FAIL'} ${pass}/${results.length}`;
+  })();
+</script>
+</body></html>

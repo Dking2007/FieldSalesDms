@@ -1,0 +1,16 @@
+@model LatLngPicker
+@{ ViewData.ModelState.TryGetValue(Model.Prefix + ".Latitude", out var bad); }
+@* Leaflet chỉ nạp ở trang có bản đồ; khu điện thoại không bao giờ nạp *@
+<link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+<div data-latlng-picker data-center="@GeoPoint.Text(Model.CenterLat),@GeoPoint.Text(Model.CenterLng)">
+    <div class="pinmap" data-map role="application" aria-label="Bản đồ, bấm để đặt vị trí"></div>
+    <div class="pinrow">
+        <input name="@(Model.Prefix).Latitude" value="@Model.Lat" class="form-control" inputmode="decimal" placeholder="Vĩ độ" aria-label="Vĩ độ" data-lat autocomplete="off" />
+        <input name="@(Model.Prefix).Longitude" value="@Model.Lng" class="form-control" inputmode="decimal" placeholder="Kinh độ" aria-label="Kinh độ" data-lng autocomplete="off" />
+        <button type="button" class="btn btn-outline-primary nw" data-clear>Bỏ vị trí</button>
+    </div>
+    <span class="text-danger small" role="alert">@bad?.Errors.FirstOrDefault()?.ErrorMessage</span>
+    <small class="muted d-block">Bấm lên bản đồ để đặt ghim, kéo ghim để chỉnh, hoặc gõ tọa độ.</small>
+</div>
+<script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+<script src="~/js/latlng-picker.js" asp-append-version="true"></script>

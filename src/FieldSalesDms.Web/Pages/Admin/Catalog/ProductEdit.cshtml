@@ -1,0 +1,50 @@
+@page "/admin/catalog/products/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.ProductEditModel
+@{
+    var p = Model.Product; var i = Model.Input!;
+    ViewData["Title"] = p?.Name ?? "Thêm sản phẩm";
+    string? Err(string f) => ViewData.ModelState.TryGetValue(f, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Sản phẩm & giá", "/admin/catalog/products"), ((string)ViewData["Title"]!, null) }; }
+<form method="post" action="/admin/catalog/products/@(p is null ? "new" : p.Id.ToString())" enctype="multipart/form-data" class="split">
+    @Html.AntiForgeryToken()
+    <div class="stack">
+        <section class="card-b">
+            <h2>Thông tin chính</h2>
+            <div class="text-danger" role="alert">@Html.ValidationSummary(true)</div>
+            <div class="row g-3">
+                <div class="col-sm-8"><label class="form-label" for="p-n">Tên sản phẩm</label><input id="p-n" name="Input.Name" value="@i.Name" class="form-control" maxlength="100" /><span class="text-danger small">@Err("Input.Name")</span></div>
+                <div class="col-sm-4"><label class="form-label" for="p-c">Mã</label><input id="p-c" name="Input.Code" value="@i.Code" class="form-control" maxlength="20" /><span class="text-danger small">@Err("Input.Code")</span></div>
+                <div class="col-sm-4"><label class="form-label" for="p-p">Giá một bao (đồng)</label><input id="p-p" name="Input.Price" value="@i.Price.ToString("N0")" class="form-control text-end" inputmode="numeric" /><span class="text-danger small">@Err("Input.Price")</span></div>
+                <div class="col-sm-4"><label class="form-label" for="p-u">Đơn vị</label><input id="p-u" name="Input.Unit" value="@i.Unit" class="form-control" maxlength="20" /></div>
+                <div class="col-sm-4"><label class="form-label" for="p-k">Số bao một cây</label><input id="p-k" type="number" min="1" name="Input.PackSize" value="@i.PackSize" class="form-control" /><span class="text-danger small">@Err("Input.PackSize")</span></div>
+                @if (p is not null) {<div class="col-12"><label class="form-label" for="p-r">Lý do đổi giá <small class="muted">(chỉ cần khi sửa giá)</small></label><input id="p-r" name="Input.PriceReason" value="@i.PriceReason" class="form-control" maxlength="500" /><span class="text-danger small">@Err("Input.PriceReason")</span></div>}
+                <div class="col-sm-6"><label class="form-label" for="p-l">Ngày ra mắt</label><input id="p-l" type="date" name="Input.LaunchDate" value="@(i.LaunchDate?.ToString("yyyy-MM-dd"))" class="form-control" /><small class="muted">Để trống nếu là hàng đã bán từ trước.</small></div>
+                <div class="col-sm-6"><label class="form-label" for="p-m">Vòng đời</label>
+                    <select id="p-m" name="Input.ManualStatus" class="form-select"><option value="">Tự tính theo ngày ra mắt</option>@foreach (var st in new[] { ProductStatus.StopReceiving, ProductStatus.Discontinued }) {<option value="@st" selected="@(st == i.ManualStatus)">@Labels.Of(st)</option>}</select><span class="text-danger small">@Err("Input.ManualStatus")</span></div>
+            </div>
+        </section>
+        <section class="card-b">
+            <h2>Giới thiệu cho chuyên viên</h2>
+            <div class="mb-3"><label class="form-label" for="p-s">Điểm nổi bật khi chào hàng</label><textarea id="p-s" name="Input.SellingPoints" class="form-control" rows="3">@i.SellingPoints</textarea></div>
+            <div><label class="form-label" for="p-d">Mô tả</label><textarea id="p-d" name="Input.Description" class="form-control" rows="3">@i.Description</textarea></div>
+        </section>
+        @if (Model.Extra.Defs.Count > 0) {<section class="card-b"><h2>Thông tin thêm</h2><partial name="_CustomFields" model="Model.Extra" /></section>}
+    </div>
+    <div class="stack">
+        <section class="card-b">
+            <h2>Ảnh vỏ bao</h2>
+            @if (p?.ImagePath is not null) {<img class="pimg" src="/uploads/@p.ImagePath" alt="Ảnh vỏ bao @p.Name" />}
+            <label class="form-label" for="p-i">@(p?.ImagePath is null ? "Chọn ảnh" : "Đổi ảnh")</label><input id="p-i" type="file" name="image" accept="image/jpeg,image/png,image/webp" class="form-control" /><span class="text-danger small" role="alert">@Err("image")</span>
+            <small class="muted">JPG, PNG hoặc WebP, tối đa 5 MB.</small>
+        </section>
+        <section class="card-b">
+            <h2>Báo cáo và sổ cũ</h2>
+            <div class="mb-3"><label class="form-label" for="p-sn">Tên ngắn trên cột báo cáo</label><input id="p-sn" name="Input.ShortName" value="@i.ShortName" class="form-control" maxlength="100" /></div>
+            <div class="mb-3"><label class="form-label" for="p-a">Tên gọi khác trong sổ <small class="muted">(mỗi dòng một tên)</small></label><textarea id="p-a" name="Input.Aliases" class="form-control" rows="3">@i.Aliases</textarea></div>
+            <div class="mb-3"><label class="form-label" for="p-o">Thứ tự</label><input id="p-o" type="number" name="Input.SortOrder" value="@i.SortOrder" class="form-control" style="max-width:120px" /></div>
+            <label class="form-check"><input type="checkbox" name="Input.ShowInReportAlways" value="true" checked="@i.ShowInReportAlways" class="form-check-input" /> Luôn có cột trong báo cáo, kể cả tháng không bán</label>
+        </section>
+        <div class="text-end"><a class="btn btn-link" href="/admin/catalog/products">Thôi</a><button class="btn btn-primary">Lưu sản phẩm</button></div>
+    </div>
+</form>

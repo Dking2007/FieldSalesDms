@@ -1,0 +1,54 @@
+@page "/admin"
+@model FieldSalesDms.Web.Pages.Admin.IndexModel
+@inject IClock Clock
+@if (Model.Map is { } map)
+{
+    ViewData["Title"] = "Điều hành";
+    ViewData["Sub"] = map.View.Head!.Say;
+    @section Scripts {
+        <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+        <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+        <script src="~/js/map-kit.js" asp-append-version="true"></script>
+        <script src="~/js/ops-map.js" asp-append-version="true"></script>
+    }
+    <partial name="~/Pages/Admin/Operations/_OperationsMap.cshtml" model="map" />
+    @if (Model.Alerts.Count > 0)
+    {
+        <div class="sech"><h2>Đáng chú ý hôm nay</h2><a href="/admin/tong-quan">Xem tất cả ở Tổng quan</a></div>
+        <div class="dec">
+            @foreach (var a in Model.Alerts)
+            {
+                <article class="dc"><div class="dc-v"><b class="@(a.Kind == AlertKind.OverStock ? "c-watch" : "c-weak")">@a.Figure</b><span>@a.Caption</span></div>
+                    <div class="dc-b"><p>@a.Text.</p><div><a class="btn btn-primary" href="@a.Href">@(a.Kind switch { AlertKind.BranchDecline => "Xem phân hiệu", AlertKind.NoVisitToday => "Mở hồ sơ", _ => "Xem hàng trên tay" })</a></div></div></article>
+            }
+        </div>
+    }
+    @if (Model.Shots.Count > 0)
+    {
+        <div class="sech"><h2>Ảnh mới từ thị trường</h2><a href="/admin/tra-cuu/phieu-don">Mở tra cứu phiếu đơn</a></div>
+        <div class="shots">
+            @foreach (var x in Model.Shots)
+            {
+                <a href="/photos/@x.PhotoId" target="_blank" rel="noopener"><img src="/photos/@x.PhotoId/thumb" alt="Ảnh phiếu đơn @x.Outlet" loading="lazy" /><span class="tag @(x.Qty > 0 ? "ok" : "")">@(x.Qty > 0 ? $"Bán {x.Qty:N0} bao" : "Không bán")</span><b>@x.Outlet</b><small>@x.Rep, @Clock.ToLocal(x.AtUtc).ToString("HH:mm dd/MM")</small></a>
+            }
+        </div>
+    }
+}
+else if (Model.Todo is null)
+{
+    ViewData["Title"] = Model.Menu[0].Title;
+    ViewData["Sub"] = Model.Menu[0].Intro;
+    <div class="tiles">
+        @foreach (var it in Model.Menu.Skip(1))
+        {
+            <a class="tile" href="@it.Href"><partial name="_Icon" model="it.Icon" /><b>@it.Title</b><span>@it.Intro</span></a>
+        }
+    </div>
+}
+else
+{
+    ViewData["Title"] = "Việc cần làm hôm nay";
+    ViewData["Sub"] = Model.BranchText;
+    <partial name="_BranchFilter" model='new BranchChips(Model.Branches, Model.BranchId, "ph")' />
+    <partial name="_SupervisorTodo" model="Model" />
+}

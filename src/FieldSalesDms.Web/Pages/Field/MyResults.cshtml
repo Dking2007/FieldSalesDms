@@ -1,0 +1,50 @@
+@page "/field/toi/ket-qua"
+@model FieldSalesDms.Web.Pages.Field.MyResultsModel
+@{
+    var r = Model.R;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var pm = new DateOnly(r.AsOf.Year, r.AsOf.Month, 1).AddMonths(-1);
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = $"Kết quả tháng {r.AsOf.Month}";
+    ViewData["Sub"] = $"Từ 01/{r.AsOf:MM} đến {r.AsOf:dd/MM}, so với cùng số ngày của tháng trước và năm trước.";
+    var maxDay = Math.Max(1, r.LastDays.Max(d => d.Quantity));
+}
+@foreach (var (title, unit, now, prev, last, money) in new[]
+{
+    ("Doanh thu", "đ", r.Revenue, (decimal)r.PrevMonthRevenue, r.LastYearRevenue, true),
+    ("Sản lượng", "bao", (decimal)r.Quantity, (decimal)r.PrevMonthQuantity, (decimal?)r.LastYearQuantity, false),
+})
+{
+    var top = Math.Max(1m, Math.Max(now, Math.Max(prev, last ?? 0)));
+    <section class="f-card myr">
+        <h2>@title</h2>
+        <b class="myr-big num">@now.ToString("N0", vi) <small>@unit</small></b>
+        <ul class="myr-bars">
+            <li><span>Tháng @r.AsOf.Month</span><i style="--w:@((now / top * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i><b class="num">@now.ToString("N0", vi)</b></li>
+            <li><span>Tháng @pm.Month, cùng ngày</span><i class="prev" style="--w:@((prev / top * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i><b class="num">@prev.ToString("N0", vi) <em class="@MyResultsModel.Css(now, prev)">@MyResultsModel.Change(now, prev)</em></b></li>
+            @if (last is { } ly)
+            {
+                <li><span>Tháng @r.AsOf.Month năm trước</span><i class="prev" style="--w:@((ly / top * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></i><b class="num">@ly.ToString("N0", vi) <em class="@MyResultsModel.Css(now, ly)">@MyResultsModel.Change(now, ly)</em></b></li>
+            }
+            else
+            {
+                <li class="muted"><span>Tháng @r.AsOf.Month năm trước</span><b>Chưa có số cùng kỳ</b></li>
+            }
+        </ul>
+    </section>
+}
+<section class="f-card">
+    <h2>Số bao 12 ngày qua</h2>
+    <div class="myr-days" role="img" aria-label="Số bao bán từng ngày trong 12 ngày qua">
+        @foreach (var (d, q) in r.LastDays)
+        {
+            <div title="@d.ToString("dd/MM"): @q bao"><i style="--h:@((q * 100 / maxDay))%"></i><small>@d.Day</small></div>
+        }
+    </div>
+</section>
+<section class="f-card myr-visits">
+    <div><span>Phiếu đơn hôm nay</span><b class="num">@r.VisitsToday</b></div>
+    <div><span>Phiếu đơn tuần này</span><b class="num">@r.VisitsThisWeek</b></div>
+</section>
+<p class="muted small">Chỉ hiện kết quả của chính bạn.</p>

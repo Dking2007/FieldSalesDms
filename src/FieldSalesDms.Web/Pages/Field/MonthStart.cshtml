@@ -1,0 +1,37 @@
+@page "/field/dau-thang"
+@model FieldSalesDms.Web.Pages.Field.MonthStartModel
+@{
+    var v = Model.View;
+    ViewData["Title"] = v.Title;
+    ViewData["Kicker"] = $"{v.WorkingDays} ngày làm việc";
+}
+<section class="f-card f0-c" aria-label="Hàng chuyển sang">
+    <h2>Hàng chuyển sang từ tháng @v.PrevMonth</h2>
+    <p class="f-hint m-0">@(v.CarriedOverProvisional ? "Tạm tính, chờ kiểm kê" : $"Theo kiểm kê {v.CountDate:dd/MM}")</p>
+    @if (v.CarriedOver.Count == 0) {<p class="muted m-0">Không có hàng chuyển sang.</p>}
+    else
+    {
+        <p class="f0-big"><b class="num">@v.CarriedOverTotal.ToString("N0")</b> bao</p>
+        <ul class="f0-list">
+            @foreach (var ((p, q), i) in v.CarriedOver.Select((x, i) => (x, i))) {<li><span class="f0-p"><partial name="/Pages/Field/_ProductMark.cshtml" model="(p, i)" />@p</span><b class="num">@q.ToString("N0")</b></li>}
+        </ul>
+    }
+</section>
+<section class="f-card f0-c" aria-label="Tháng trước">
+    <h2>Tháng @v.PrevMonth của anh/chị</h2>
+    <ul class="f0-list">
+        <li><span>Đã bán</span><b class="num">@v.LastMonthQty.ToString("N0") bao</b></li>
+        <li><span>So với tháng trước đó</span><b class="num">@(v.LastMonthPctVsPrior is { } pct ? $"{(pct >= 0 ? "+" : "−")}{Math.Abs(pct):0}%" : "—")</b></li>
+        <li><span>Điểm có mua</span><b class="num">@v.LastMonthOutletsWithOrder điểm</b></li>
+    </ul>
+</section>
+@if (v.Directives.Count > 0)
+{
+    <section class="f-card f0-c" aria-label="Hướng xử lý của phòng">
+        <h2>Hướng xử lý của phòng</h2>
+        <ol class="m-0">
+            @foreach (var d in v.Directives) {<li>@d</li>}
+        </ol>
+    </section>
+}
+<a class="btn btn-primary f-big w-100" href="/field">Vào Hôm nay</a>

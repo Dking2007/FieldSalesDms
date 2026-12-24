@@ -1,0 +1,73 @@
+@page "/admin/bao-cao/tuy-chon"
+@model FieldSalesDms.Web.Pages.Admin.Reports.CustomModel
+@using FieldSalesDms.Web.Pages.Admin.Reports
+@{
+    ViewData["Title"] = "Báo cáo tùy chọn";
+    ViewData[PageChrome.SubNav] = NavMenu.ReportTabsFor(User);
+    ViewData["Sub"] = "Chọn từ ngày nào đến ngày nào, xem theo gì, những cột nào. Xem trước rồi xuất Excel.";
+    var dateError = Model.Error == DateRanges.StartAfterEnd;
+}
+@if (TempData["Error"] is string flashError) {<div class="alert alert-warning" role="alert">@flashError</div>}
+<div class="cr">
+    <section class="card-b">
+        <form method="get" id="cr-form" class="cr-form" novalidate>
+            <div class="cr-dates">
+                <label for="cr-from">Từ ngày</label><label for="cr-to">Đến ngày</label>
+                <input id="cr-from" type="date" name="tu" class="form-control @(dateError ? "is-invalid" : "")" value="@Model.From?.ToString("yyyy-MM-dd")" aria-describedby="cr-date-err" />
+                <input id="cr-to" type="date" name="den" class="form-control @(dateError ? "is-invalid" : "")" value="@Model.To?.ToString("yyyy-MM-dd")" aria-describedby="cr-date-err" />
+                <p id="cr-date-err" class="text-danger small m-0 cr-span" role="alert">@(dateError ? Model.Error : "")</p>
+            </div>
+            <div class="cr-quick" role="group" aria-label="Chọn nhanh khoảng ngày">
+                @foreach (var q in Enum.GetValues<QuickRange>())
+                {
+                    <button type="submit" name="nhanh" value="@q" class="btn btn-sm @(Model.Quick == q ? "btn-primary" : "btn-outline-secondary")">@CustomReportService.QuickLabel(q)</button>
+                }
+            </div>
+            <label class="form-label mt-3" for="cr-group">Xem theo</label>
+            <select id="cr-group" name="nhom" class="form-select">
+                @foreach (var g in CustomReportService.AllGroups) {<option value="@g" selected="@(Model.GroupBy == g)">@CustomReportService.GroupLabel(g)</option>}
+            </select>
+            <fieldset class="mt-3">
+                <legend class="form-label fs-6 mb-1">Cột</legend>
+                <input type="hidden" name="cot" value="None" />
+                <div class="cr-cols">
+                    @foreach (var c in CustomReportService.AllColumns)
+                    {
+                        <label class="cr-col"><input type="checkbox" name="cot" value="@c" checked="@Model.Cols.Contains(c)" /> @CustomReportService.ColumnLabel(c)</label>
+                    }
+                </div>
+            </fieldset>
+            @if (Model.Error is { } e && !dateError) {<p class="text-danger small mt-2 mb-0" role="alert">@e</p>}
+            <div class="cr-acts">
+                <button type="submit" name="xem" value="true" class="btn btn-outline-primary" hx-get="/admin/bao-cao/tuy-chon?handler=Preview" hx-include="#cr-form" hx-target="#cr-preview" hx-swap="innerHTML">Xem trước</button>
+                <button type="submit" name="handler" value="Export" class="btn btn-primary">Xuất Excel</button>
+            </div>
+        </form>
+        <form method="post" asp-page-handler="SaveTemplate" class="cr-save">
+            <input type="hidden" name="tu" value="@Model.From?.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="den" value="@Model.To?.ToString("yyyy-MM-dd")" />
+            @if (Model.Quick is { } quick) {<input type="hidden" name="nhanh" value="@quick" />}
+            <input type="hidden" name="nhom" value="@Model.GroupBy" />
+            <input type="hidden" name="cot" value="None" />
+            @foreach (var c in Model.Cols.Where(c => c != ReportColumns.None)) {<input type="hidden" name="cot" value="@c" />}
+            <label class="form-label" for="cr-name">Lưu lựa chọn này làm mẫu</label>
+            <div class="d-flex gap-2">
+                <input id="cr-name" name="name" class="form-control" maxlength="100" placeholder="Ví dụ: Chuỗi hàng theo tỉnh, quý" value="@Model.TemplateName" />
+                <button class="btn btn-outline-primary text-nowrap">Lưu làm mẫu</button>
+            </div>
+            <small class="muted">Mẫu lưu theo tài khoản của bạn; lưu trùng tên thì ghi đè. Bấm Xem trước hoặc Xuất Excel trước nếu vừa đổi lựa chọn.</small>
+        </form>
+        <div class="cr-mine">
+            <h2 class="h6 fw-bold mt-3">Mẫu của tôi</h2>
+            @if (Model.Templates.Count == 0) {<p class="muted m-0">Chưa có mẫu nào.</p>}
+            <ul>
+                @foreach (var t in Model.Templates) {<li><a href="/admin/bao-cao/tuy-chon?mau=@t.Id">@t.Name</a><small class="muted"> · @Model.Describe(t)</small></li>}
+            </ul>
+        </div>
+        <p class="muted small mb-0 mt-3"><a href="/admin/tra-cuu/phieu-don">Tra cứu phiếu đơn</a> để xem từng phiếu.</p>
+    </section>
+    @* Tự xem trước lúc mở và mỗi khi đổi lựa chọn *@
+    <section class="card-b" id="cr-preview" aria-live="polite" hx-get="/admin/bao-cao/tuy-chon?handler=Preview" hx-include="#cr-form" hx-trigger="load, change from:#cr-form delay:250ms" hx-sync="this:replace">
+        <partial name="_CustomPreview" model="Model" />
+    </section>
+</div>

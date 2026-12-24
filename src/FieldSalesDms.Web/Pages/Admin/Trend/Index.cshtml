@@ -1,0 +1,178 @@
+@page "/admin/dien-bien"
+@model FieldSalesDms.Web.Pages.Admin.Trend.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.Trend
+@{
+    var v = Model.View;
+    ViewData["Title"] = "Diễn biến: " + v.Title;
+    ViewData["Sub"] = v.Summary;
+    var lastWeek = v.WeekStarts[^1];
+    var dailyHref = "/admin/so-lieu-ngay/bao-cao?khoang=tuan-truoc" + (v.BranchId is { } bid ? "&ph=" + bid : "");
+    var maxDriver = Math.Max(1, v.ByProduct.Concat(v.ByChild).Select(x => Math.Abs(x.Delta)).DefaultIfEmpty(0).Max());
+    var why = v.Why;
+    var maxWhy = Math.Max(1, Math.Max(Math.Abs(why.ByPoints), Math.Abs(why.ByDepth)));
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string W(decimal part, int max) => (Math.Abs(part) / max * 50m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
+@section Scripts {
+    <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+    <script src="~/js/trend.js" asp-append-version="true"></script>
+}
+@section Tools {
+    <form method="post" asp-page-handler="Pin" class="d-inline tv-pin">
+        <input type="hidden" name="k" value="@v.Key" />@if (v.ProductId is { } pp) {<input type="hidden" name="sp" value="@pp" />}
+        @if (v.Weeks != 8) {<input type="hidden" name="n" value="@v.Weeks" />}
+        <button class="btn btn-outline-primary @(v.IsPinned ? "on" : "")" aria-pressed="@(v.IsPinned ? "true" : "false")"><partial name="_Icon" model="@("star")" />@(v.IsPinned ? "Đang theo dõi" : "Theo dõi")</button>
+    </form>
+    @if (Model.CanProfile && v.RepId is { } rid) {<a class="btn btn-outline-primary" href="/admin/doi-ngu/@rid">Mở hồ sơ</a>}
+    <a class="btn btn-outline-primary" href="@dailyHref">Xem theo ngày</a>
+    <a class="btn btn-outline-primary" href="@Model.Link(excel: true)"><partial name="_Icon" model="@("dl")" />Xuất Excel</a>
+}
+
+<div class="tv-g">
+    <aside class="card-b tv-w">
+        <nav class="seg tv-wl" aria-label="Danh sách">
+            <button type="button" class="on" data-wl="pin" aria-pressed="true">Theo dõi</button>
+            <button type="button" data-wl="dn" aria-pressed="false">Giảm mạnh</button>
+            <button type="button" data-wl="up" aria-pressed="false">Tăng mạnh</button>
+        </nav>
+        @foreach (var (id, items, empty) in new[] { ("pin", v.Pinned, "Chưa theo dõi mục nào. Mở một phân hiệu, sản phẩm hay chuyên viên rồi bấm Theo dõi."), ("dn", v.Falling, "Không có mục nào giảm trong khoảng này."), ("up", v.Rising, "Không có mục nào tăng trong khoảng này.") })
+        {
+            <div class="tv-list" data-list="@id" hidden="@(id != "pin")">
+                @foreach (var it in items)
+                {
+                    var on = it.Key == (v.ProductId is { } p0 ? $"{v.Key}|{p0}" : v.Key);
+                    <a class="tv-i @(on ? "on" : "")" href="@Model.Link(it.Key)" title="@it.Name, @it.Sub: @IndexModel.Num(it.First) → @IndexModel.Num(it.Last) bao mỗi tuần">
+                        <span><b>@it.Name</b><small>@it.Sub</small></span>
+                        @Html.Raw(IndexModel.Spark(it.Spark, it.Delta))
+                        @(it.First == 0 ? IndexModel.NewlySold : MiniChart.Delta(TrendService.Pct(it.First, it.Last)))
+                    </a>
+                }
+                @if (items.Count == 0) {<p class="muted small m-0">@empty</p>}
+            </div>
+        }
+    </aside>
+
+    <section class="card-b tv-m">
+        <div class="tv-q">
+            <div class="big"><b class="num">@IndexModel.Num(v.Last)</b><span>bao trong tuần @WeekMath.IsoWeek(lastWeek)<br />@lastWeek.ToString("dd/MM")–@lastWeek.AddDays(6).ToString("dd/MM")</span></div>
+            <div class="tr-k"><b>@(v.PctVsFirst is null ? IndexModel.NewlySold : MiniChart.Delta(v.PctVsFirst))</b><span>so với tuần @WeekMath.IsoWeek(v.WeekStarts[0])</span></div>
+            <div class="tr-k"><b>@if (v.PctVsLastYear is { } y) {@MiniChart.Delta(y)} else {<text>–</text>}</b><span>@(v.HasLastYear ? "so với cùng kỳ năm trước" : "chưa có số năm trước")</span></div>
+        </div>
+        <div class="tv-b">
+            <nav class="seg" aria-label="Kiểu xem">
+                <button type="button" class="on" data-mode="qty" aria-pressed="true">Sản lượng</button>
+                <button type="button" data-mode="sp" aria-pressed="false">Từng sản phẩm</button>
+                <button type="button" data-mode="mix" aria-pressed="false">Tỷ trọng</button>
+            </nav>
+            <nav class="seg" aria-label="Khoảng thời gian">
+                @foreach (var n in TrendService.Lengths) {<a href="@Model.Link(weeks: n)" aria-current="@(n == v.Weeks ? "page" : null)">@IndexModel.RangeTitle(n)</a>}
+            </nav>
+        </div>
+        @if (v.Series.Any(x => x > 0) || v.HasLastYear)
+        {
+            <div class="chart-box tv-cw"><canvas id="trend-chart" tabindex="0" data-trend="@Model.ChartJson()" role="img" aria-label="Biểu đồ @v.Title, @v.Weeks tuần. Dùng phím mũi tên trái, phải để xem từng tuần"></canvas></div>
+            <p class="olg muted small" data-legend>
+                <span><i style="background:@ChartPalette.Main"></i>Đã bán mỗi tuần</span>
+                @if (v.HasLastYear) {<span><i class="ds" style="color:@ChartPalette.LastYear"></i>Cùng kỳ năm trước</span>}
+                @if (v.Forecast is { } f) {<span title="Nếu giữ nhịp 6 tuần qua. Vùng xám là khoảng lệch có thể có. Chỉ để tham khảo."><i class="ds" style="color:@ChartPalette.Forecast"></i>Dự kiến 4 tuần tới@(f.Unreliable ? " (kém tin cậy)" : "")</span>
+                    <span data-try-legend hidden><i class="ds" style="color:@ChartPalette.Option"></i>Nếu làm phương án</span>}
+            </p>
+        }
+        else {<p class="empty">Khoảng này chưa có phiếu đơn nào ở nơi đang xem.</p>}
+    </section>
+</div>
+
+<div class="tv-2">
+    <section class="card-b">
+        <div class="bar"><h2 class="m-0">Cái gì kéo lên, kéo xuống@(v.ProductName is { } pn ? ", " + pn : "")</h2>
+            @if (v.ByChild.Count > 0)
+            {
+                <nav class="seg" aria-label="Xem theo">
+                    <button type="button" class="on" data-by="p" aria-pressed="true">Theo sản phẩm</button>
+                    <button type="button" data-by="c" aria-pressed="false">@(v.ChildLabel)</button>
+                </nav>
+            }
+        </div>
+        @foreach (var (by, rows) in new[] { ("p", v.ByProduct), ("c", v.ByChild) })
+        {
+            if (by == "c" && rows.Count == 0) { continue; }
+            <table class="table table-sm align-middle m-0 tv-t" data-table="@by" hidden="@(by != "p")">
+                <thead><tr><th scope="col">@(by == "p" ? "Sản phẩm" : v.Key[0] == 'b' ? "Chuyên viên" : "Phân hiệu")</th><th scope="col" class="tv-bar"></th><th scope="col" class="text-end">Thay đổi</th><th scope="col" class="text-end">Tỷ lệ</th><th scope="col" class="text-end">Tuần @WeekMath.IsoWeek(lastWeek)</th></tr></thead>
+                <tbody>
+                @foreach (var x in rows)
+                {
+                    var sel = by == "p" && x.Key == $"{v.Key}|{v.ProductId}";
+                    <tr class="@(sel ? "on" : "")" title="@x.Name: tuần @WeekMath.IsoWeek(v.WeekStarts[0]) bán @IndexModel.Num(x.First) bao, tuần @WeekMath.IsoWeek(lastWeek) bán @IndexModel.Num(x.Last) bao">
+                        <th scope="row"><a href="@Model.Link(sel ? v.Key : x.Key)">@if (x.Color is { } c) {<i class="sw" style="background:@c"></i>}@x.Name</a>
+                            <small class="d-block muted">tỷ trọng @IndexModel.Share(x.ShareFirst) → @IndexModel.Share(x.ShareLast)</small></th>
+                        <td class="tv-bar"><span><i class="@IndexModel.Cls(x.Delta)" style="@(x.Delta < 0 ? "right" : "left"):50%;width:@W(x.Delta, maxDriver)%"></i></span></td>
+                        <td class="text-end num"><em class="@IndexModel.Cls(x.Delta)">@IndexModel.Signed(x.Delta)</em></td>
+                        <td class="text-end num"><em class="@IndexModel.Cls(x.Delta)">@IndexModel.PctText(TrendService.Pct(x.First, x.Last))</em></td>
+                        <td class="text-end num">@IndexModel.Num(x.Last)</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot><tr><th scope="row">Cộng</th><td></td><th scope="row" class="text-end num">@IndexModel.Signed(rows.Sum(x => x.Delta))</th><th scope="row" class="text-end num">@IndexModel.PctText(TrendService.Pct(rows.Sum(x => x.First), rows.Sum(x => x.Last)))</th><th scope="row" class="text-end num">@IndexModel.Num(rows.Sum(x => x.Last))</th></tr></tfoot>
+            </table>
+        }
+        @if (v.ByProduct.Count == 0) {<p class="muted small">Chưa có số để so sánh.</p>}
+    </section>
+    <section class="card-b">
+        <h2>Do số điểm hay do sức lấy?</h2>
+        @if (v.Delta != 0)
+        {
+            var main = Math.Abs(why.ByPoints) >= Math.Abs(why.ByDepth) ? (v.Delta < 0 ? "ít điểm mua hơn" : "nhiều điểm mua hơn") : (v.Delta < 0 ? "mỗi điểm lấy ít đi" : "mỗi điểm lấy nhiều hơn");
+            <p>@(v.Delta < 0 ? "Giảm" : "Tăng") chủ yếu vì <b>@main</b>.</p>
+        }
+        else {<p class="muted">Đứng yên trong khoảng này.</p>}
+        <div class="tv-y"><span>Số điểm có mua mỗi tuần<small>@IndexModel.Num(why.BuyersFirst) → @IndexModel.Num(why.BuyersLast) điểm</small></span>
+            <span class="tv-bar"><span><i class="@IndexModel.Cls(why.ByPoints)" style="@(why.ByPoints < 0 ? "right" : "left"):50%;width:@W(why.ByPoints, maxWhy)%"></i></span></span><em class="@IndexModel.Cls(why.ByPoints)">@IndexModel.Signed(why.ByPoints) bao</em></div>
+        <div class="tv-y"><span>Mỗi điểm lấy<small>@(why.BuyersFirst == 0 ? "–" : ((decimal)why.QtyFirst / why.BuyersFirst).ToString("0.#", vi)) → @(why.BuyersLast == 0 ? "–" : ((decimal)why.QtyLast / why.BuyersLast).ToString("0.#", vi)) bao</small></span>
+            <span class="tv-bar"><span><i class="@IndexModel.Cls(why.ByDepth)" style="@(why.ByDepth < 0 ? "right" : "left"):50%;width:@W(why.ByDepth, maxWhy)%"></i></span></span><em class="@IndexModel.Cls(why.ByDepth)">@IndexModel.Signed(why.ByDepth) bao</em></div>
+        <p class="muted small mt-2 mb-0">Phần do số điểm = (số điểm mua tuần cuối − tuần đầu) × số bao mỗi điểm tuần đầu; phần còn lại do mỗi điểm lấy nhiều hay ít hơn.</p>
+    </section>
+</div>
+
+@if (v.Mosaic.Count > 0)
+{
+    var totalLast = Math.Max(1, v.Mosaic.Sum(c => c.Qty));
+    <section class="card-b mb-3">
+        <h2>Cơ cấu tỷ trọng</h2>
+        <p class="muted small">Ô càng to thì bán càng nhiều trong tuần @WeekMath.IsoWeek(lastWeek). Màu theo tăng giảm so với tuần @WeekMath.IsoWeek(v.WeekStarts[0]). Bấm một ô để đi sâu.</p>
+        <div class="tv-sc" aria-hidden="true"><span>Giảm</span>@foreach (var c in new decimal?[] { -0.3m, -0.15m, -0.05m, 0m, 0.05m, 0.15m, 0.3m }) {<i style="background:@IndexModel.Heat(c)"></i>}<span>Tăng</span><i style="background:@IndexModel.Heat(null);margin-left:14px"></i><span>Mới bán</span></div>
+        <div class="tv-z">
+            @foreach (var col in v.Mosaic)
+            {
+                <div style="flex:@col.Qty">
+                    <a class="hd" href="@Model.Link(col.Key)" title="@col.Name: @IndexModel.Num(col.Qty) bao"><b>@col.Name</b><small>@IndexModel.Share((decimal)col.Qty / totalLast)</small></a>
+                    @foreach (var cell in col.Cells)
+                    {
+                        <a href="@Model.Link(cell.Key)" style="flex:@cell.Qty;background:@IndexModel.Heat(cell.Pct)" title="@col.Name, @cell.Product: @IndexModel.Num(cell.Qty) bao, tỷ trọng @IndexModel.Share((decimal)cell.Qty / Math.Max(1, col.Qty)), @IndexModel.PctText(cell.Pct * 100)"
+                           aria-label="@col.Name, @cell.Product, @IndexModel.PctText(cell.Pct * 100)"><span>@cell.Product</span></a>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+<section class="card-b mb-3">
+    <h2>Phương án gợi ý</h2>
+    <p class="muted small" data-try-say>Bấm "Thử trên biểu đồ" để thấy đường dự kiến đổi ra sao. Dự kiến chỉ để tham khảo, không phải mức phải đạt.</p>
+    <div class="tv-p">
+        @foreach (var o in v.Options)
+        {
+            <article class="tv-o">
+                <h3>@o.Title</h3>
+                <dl>@foreach (var (label, value) in o.Evidence) {<div><dt>@label</dt><dd>@value</dd></div>}</dl>
+                <p class="g"><b>+@IndexModel.Num(o.Gain)</b> bao mỗi tuần<small>@o.How</small></p>
+                <footer>
+                    @if (v.Forecast is not null) {<button type="button" class="btn btn-sm btn-outline-primary" data-try="@o.Id" aria-pressed="false">Thử trên biểu đồ</button>}
+                    @if (o.GoKey is { } go && go != v.Key && go != $"{v.Key}|{v.ProductId}") {<a class="btn btn-sm btn-outline-secondary" href="@Model.Link(go)">Xem số liệu</a>}
+                </footer>
+            </article>
+        }
+        @if (v.Options.Count == 0) {<p class="muted">Chưa thấy chỗ nào cần chú ý gấp. Chọn khoảng dài hơn hoặc đi sâu vào một phân hiệu để xem thêm.</p>}
+    </div>
+</section>

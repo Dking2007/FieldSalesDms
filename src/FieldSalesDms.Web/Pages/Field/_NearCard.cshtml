@@ -1,0 +1,64 @@
+@model FieldSalesDms.Web.Pages.Field.NearModel.Card
+@inject IClock Clock
+@{ var r = Model.Result; }
+@if (r is null)
+{
+    <section class="f-near f-near-no" aria-label="Nơi đang đứng">
+        <p class="m-0">Chưa lấy được vị trí. Ra chỗ thoáng rồi thử lại.</p>
+        <button type="button" class="btn btn-outline-primary" data-geo-retry>Thử lại</button>
+    </section>
+}
+else
+{
+    var area = r.SalesAreaName is { } a ? (a.StartsWith("Khu vực", StringComparison.OrdinalIgnoreCase) ? a : "Khu vực " + a) : null;
+    <section class="f-nearw" aria-label="Nơi đang đứng">
+        @if (r.Nearest is { } dn && r.NearestDoneAtUtc is { } doneAt)
+        {
+            <div class="f-near-go done">
+                <span class="f-near-pin"><partial name="_Icon" model="@("check")" /></span>
+                <span class="f-near-t"><small>Đã lập phiếu ở đây lúc @Clock.ToLocal(doneAt).ToString("HH:mm")</small><b>@dn.Name</b></span>
+                <a class="f-near-btn" href="/field/diem-ban/@dn.OutletId">Xem</a>
+            </div>
+        }
+        else if (r.Nearest is { } n)
+        {
+            <div class="f-near-go">
+                <span class="f-near-pin"><partial name="_Icon" model="@("pin")" /></span>
+                <span class="f-near-t"><small>Bạn đang ở gần, cách @n.DistanceMeters.ToString("N0") m</small><b>@n.Name</b>@if (n.Address is { } addr) {<small>@addr</small>}</span>
+                <a class="f-near-btn" href="@FieldLinks.NewVisit(n.OutletId)">Lập phiếu</a>
+            </div>
+        }
+        @if (r.Distributor is { } d)
+        {
+            <div class="f-near-go npp wide">
+                <span class="f-near-pin"><partial name="_Icon" model="@("truck")" /></span>
+                <span class="f-near-t"><small>Đang ở nhà phân phối, cách @d.DistanceMeters.ToString("N0") m</small><b>@d.Name</b></span>
+                <a class="f-near-btn" href="@FieldLinks.NewReceipt(d.DistributorId)">Lập phiếu nhận hàng</a>
+            </div>
+        }
+        else if (r.OfferNewOutlet)
+        {
+            <div class="f-near-go nw wide">
+                <span class="f-near-pin"><partial name="_Icon" model="@("userplus")" /></span>
+                <span class="f-near-t"><small>Nơi bạn đang đứng</small><b>Chỗ này chưa có điểm bán nào.</b></span>
+                <a class="f-near-btn" href="@FieldLinks.NewOutlet(Model.Lat, Model.Lng)">Lưu chỗ này thành điểm bán mới</a>
+            </div>
+        }
+        @if (r.Nearest is not null && r.Others.Count > 0)
+        {
+            <details class="f-near-o">
+                <summary>@(area is null ? "" : area + " · ")<b>Điểm khác gần đây (@r.Others.Count)</b></summary>
+                <ul class="f-near-list">
+                    @foreach (var o in r.Others)
+                    {
+                        <li><a href="@FieldLinks.NewVisit(o.OutletId)"><span>@o.Name</span><small>@o.DistanceMeters.ToString("N0") m</small></a></li>
+                    }
+                </ul>
+            </details>
+        }
+        else if (area is not null)
+        {
+            <p class="f-near-o">@area</p>
+        }
+    </section>
+}

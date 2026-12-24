@@ -1,0 +1,22 @@
+// MẪU phân quyền thiết bị cho PHƯƠNG ÁN Tailscale/Headscale (operations-security §8.3). Đường kết nối CHƯA CHỐT
+// (decisions.md 2026-12-16): chỉ dùng tệp này khi đã chọn Tailscale hoặc Headscale. Dán vào bảng quản trị (Access controls)
+// hoặc tệp policy của Headscale, thay địa chỉ thư bằng tài khoản quản trị thật.
+{
+  "tagOwners": {
+    "tag:server": ["autogroup:admin"],
+    "tag:rep":    ["autogroup:admin"],
+    "tag:office": ["autogroup:admin"],
+    "tag:kiosk":  ["autogroup:admin"],
+    "tag:monitor": ["autogroup:admin"],
+  },
+  // Thiết bị chỉ thấy máy chủ ở cổng 443; các thiết bị không thấy nhau
+  "acls": [
+    { "action": "accept", "src": ["tag:rep", "tag:office", "tag:kiosk"], "dst": ["tag:server:443"] },
+    // Máy giám sát đọc /health (khai báo IP của nó trong Health__AllowedNetworks__0)
+    { "action": "accept", "src": ["tag:monitor"], "dst": ["tag:server:443"] },
+    // Quản trị SSH vào máy chủ qua mạng riêng
+    { "action": "accept", "src": ["autogroup:admin"], "dst": ["tag:server:22"] },
+  ],
+  "ssh": [],
+  // Khóa thiết bị hết hạn sau 180 ngày (đặt trong Settings > Keys); máy chủ tắt hết hạn khóa
+}

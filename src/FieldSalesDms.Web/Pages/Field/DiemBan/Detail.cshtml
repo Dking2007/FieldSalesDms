@@ -1,0 +1,57 @@
+@page "/field/diem-ban/{id:int}"
+@model FieldSalesDms.Web.Pages.Field.DiemBan.DetailModel
+@{
+    var o = Model.O;
+    ViewData["Back"] = "/field/diem-ban";
+    ViewData["BackText"] = "Điểm bán";
+    ViewData["Title"] = o.Name;
+    var late = Model.DaysSinceVisit is { } dsv && o.OrderCycleDays is { } cyc && dsv > cyc;
+    var open = o.LifecycleStage is not (LifecycleStage.Closed or LifecycleStage.Archived);
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+<partial name="/Pages/Admin/Outlets/_Photo.cshtml" model='(o.FrontPhotoId, o.FrontPhotoPath, "f-phbig")' />
+<div class="f-acts3">
+    @if (o.Phone is { } phone) { <a href="tel:@phone" aria-label="Gọi @PhoneNumber.Format(phone)"><partial name="_Icon" model="@("call")" />Gọi</a> }
+    <a href="@FieldLinks.NewVisit(o.Id)"><partial name="_Icon" model="@("receipt")" />Lập phiếu</a>
+    @if (open) { <a href="/field/diem-ban/@o.Id/dong-cua"><partial name="_Icon" model="@("lock")" />Báo đóng cửa</a> }
+</div>
+<section class="f-card f-mini">
+    <small class="muted">@(o.OwnerName is { } owner ? owner + " · " : "")@(string.IsNullOrWhiteSpace(o.Address) ? o.Commune.Name : o.Address)@(o.Phone is { } p2 ? " · " + PhoneNumber.Format(p2) : "")</small>
+    @if (!o.IsVerified) { <span class="tag warn align-self-start mt-1">Điểm mới, chờ Giám sát xác minh</span> }
+</section>
+<section class="f-card f-mini">
+    <b class="@(late ? "f-late" : "")">@(Model.DaysSinceVisit switch { null => "Chưa ghé lần nào", 0 => "Hôm nay đã ghé", var d => $"Đã {d} ngày chưa ghé" })</b>
+    @if (o.OrderCycleDays is { } cycle) { <p class="m-0 f-mini-s">Thường @cycle ngày lấy hàng một lần.</p> }
+    @if (Model.Purchases.Count > 0) { <p class="m-0 f-mini-s">Lần trước mua @Model.Purchases[^1].Qty.ToString("N0", vi) bao.</p> }
+    @if (Model.Estimate is { } e) { <p class="m-0 f-mini-s">@FieldSalesDms.Web.Pages.Field.DiemBan.DetailModel.EstimateText(e)</p> }
+    @if (Model.Purchases.Count > 0)
+    {
+        // Cột số bao các lần mua gần nhất (cũ trước); quá chu kỳ quen mà chưa lấy thì vạch đứt "chưa lấy"
+        var buys = Model.Purchases;
+        var top = Math.Max(1, buys.Max(b => b.Qty));
+        var label = "Các lần mua gần đây: " + string.Join(", ", buys.Select(b => $"{b.Date:dd/MM} {b.Qty.ToString("N0", vi)} bao")) + (Model.OverdueBuy ? ", sau đó chưa lấy" : "");
+        <svg class="f-buys" viewBox="0 0 280 84" role="img" aria-label="@label">
+            @for (var i = 0; i < buys.Count; i++)
+            {
+                var h = Math.Max(4, (int)Math.Round(40.0 * buys[i].Qty / top));
+                var x = 6 + i * 46;
+                <rect x="@x" y="@(64 - h)" width="28" height="@h" rx="4" class="@(i == buys.Count - 1 ? "last" : "")" />
+                @:<text x="@(x + 14)" y="@(60 - h)" class="q">@buys[i].Qty.ToString("N0", vi)</text>
+                @:<text x="@(x + 14)" y="80">@buys[i].Date.ToString("d/M")</text>
+            }
+            @if (Model.OverdueBuy)
+            {
+                <path d="M@(6 + buys.Count * 46) 63h@(268 - buys.Count * 46)" class="due" />
+                @:<text x="@(6 + buys.Count * 46 + (268 - buys.Count * 46) / 2)" y="52" class="due">chưa lấy</text>
+            }
+        </svg>
+    }
+</section>
+@{ var (licText, licWarn) = FieldSalesDms.Web.Pages.Field.DiemBan.DetailModel.LicenseText(o.RetailLicenseNo, o.RetailLicenseExpiry, Model.Today); }
+<section class="f-card f-mini">
+    @if (Model.Usual is { } usual) { <div class="f-mini-r"><span>Nên mang theo</span><b>@usual</b></div> }
+    <div class="f-mini-r"><span>Giấy phép bán lẻ</span><b class="@(licWarn ? "f-late" : "")">@licText</b></div>
+</section>
+<div class="f-foot">
+    <a class="btn btn-primary f-big" href="@FieldLinks.NewVisit(o.Id)">Lập phiếu đơn</a>
+</div>

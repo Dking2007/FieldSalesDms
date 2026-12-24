@@ -1,0 +1,30 @@
+@model FieldSalesDms.Web.Pages.Admin.Reports.CustomModel
+@using FieldSalesDms.Web.Pages.Admin.Reports
+@{ var r = Model.Result; }
+@if (r is null)
+{
+    <h2>Xem trước</h2>
+    if (Model.Error is { } e) {<p class="text-danger" role="alert">@e</p>}
+    else {<p class="muted">Chọn ngày, cách xem, cột rồi bấm Xem trước.</p>}
+}
+else
+{
+    var days = r.Request.To.DayNumber - r.Request.From.DayNumber + 1;
+    <h2>@CustomReportService.GroupLabel(r.Request.GroupBy), @r.Request.From.ToString("dd/MM/yyyy") – @r.Request.To.ToString("dd/MM/yyyy")</h2>
+    <p class="muted">@days ngày, @r.Rows.Count.ToString("N0") dòng. Số cộng từ chứng từ trong phạm vi bạn được xem; ô "—" là cột không áp dụng cho cách xem này. Tồn tính đến cuối ngày @r.Request.To.ToString("dd/MM/yyyy").</p>
+    @if (r.ExcludedPartialReports > 0) {<p class="muted">Có @r.ExcludedPartialReports báo cáo bán ra chỉ nằm một phần trong khoảng ngày, chưa tính.</p>}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle cr-table">
+            <thead><tr><th scope="col">@CustomReportService.GroupLabel(r.Request.GroupBy)</th>@foreach (var c in r.Columns) {<th scope="col" class="text-end">@CustomReportService.ColumnLabel(c)</th>}</tr></thead>
+            <tbody>
+                @foreach (var row in r.Rows.Take(CustomModel.PreviewRows))
+                {
+                    <tr><td>@row.Label</td>@foreach (var c in r.Columns) {<td class="text-end num">@CustomModel.Cell(row.Values[c])</td>}</tr>
+                }
+                @if (r.Rows.Count == 0) {<tr><td colspan="@(r.Columns.Count + 1)" class="empty">Không có số liệu trong khoảng ngày này.</td></tr>}
+            </tbody>
+            <tfoot><tr class="fw-bold"><td>@r.Total.Label</td>@foreach (var c in r.Columns) {<td class="text-end num">@CustomModel.Cell(r.Total.Values[c])</td>}</tr></tfoot>
+        </table>
+    </div>
+    @if (r.Rows.Count > CustomModel.PreviewRows) {<p class="muted">và @((r.Rows.Count - CustomModel.PreviewRows).ToString("N0")) dòng nữa, xuất Excel để xem đủ.</p>}
+}

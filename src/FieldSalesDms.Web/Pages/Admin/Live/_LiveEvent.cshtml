@@ -1,0 +1,12 @@
+@model (FieldSalesDms.Web.Pages.Admin.Live.IndexModel Page, LiveEvent Event)
+@{
+    var e = Model.Event;
+    var where = e.OnSite ? $"Đúng vị trí, cách {e.DistanceMeters:N0} m" : e.DistanceMeters is { } d ? $"Cách điểm {d:N0} m" : null;
+}
+<li class="lev lev-@LiveLabels.Css(e.Kind)" data-ev="@Model.Page.EventJson(e)">
+    <span class="lev-t num">@Model.Page.Clock.ToLocal(e.AtUtc).ToString("HH:mm")</span>
+    <div>
+        <b>@e.RepName</b> · @LiveLabels.Text(e)
+        @if (e.OutletName is not null || where is not null) {<small class="d-block muted">@e.OutletName@(e.OutletName is not null && where is not null ? " · " : "")@where</small>}
+    </div>
+</li>

@@ -1,0 +1,48 @@
+@model FieldSalesDms.Web.Pages.Admin.Outlets.CardModel
+@inject IClock Clock
+@{
+    var c = Model.Card;
+    var max = c.Revenue13Weeks.DefaultIfEmpty(0).Max();
+}
+<article class="omap-card @(Model.Full ? "full" : "")" data-card="@c.Id">
+    <partial name="_Photo" model='(c.FrontPhotoId, c.FrontPhotoPath, "omap-card-ph")' />
+    <div class="omap-card-b">
+        <div class="omap-card-h"><b>@c.Name</b>@if (Model.Full) {<button type="button" class="btn-icon" data-card-close aria-label="Đóng thẻ"><partial name="_Icon" model="@("x")" /></button>}</div>
+        <small class="muted d-block">@Labels.Of(c.Type) · @c.Commune</small>
+        <div class="ol-tags"><partial name="_Stage" model="c.Stage" /><partial name="_Tier" model="c.Tier" /><partial name="_Labels" model="c.Labels" /></div>
+        <dl class="kv">
+            <dt>Chủ</dt><dd>@(c.OwnerName ?? "Chưa có")</dd>
+            <dt>Điện thoại</dt><dd>@if (c.Phone is { } ph) {<a class="num" href="tel:@ph">@PhoneNumber.Format(ph)</a>} else {<span>Chưa có</span>}</dd>
+            <dt>Chuyên viên</dt><dd>@(c.RepName ?? "Chưa giao")</dd>
+            <dt>Độ ổn định</dt><dd><partial name="_Health" model="c.Health" /></dd>
+            <dt>Lần ghé</dt><dd class="num">@(c.LastVisitAtUtc is { } lv ? Clock.ToLocal(lv).ToString("dd/MM/yyyy") : "Chưa ghé")</dd>
+            <dt>Lần mua</dt><dd class="num">@(c.LastSaleAtUtc is { } s ? Clock.ToLocal(s).ToString("dd/MM/yyyy") : "Chưa mua")</dd>
+            @if (c.CycleDays is { } cd) {<dt>Chu kỳ mua</dt><dd>@cd ngày</dd>}
+            @if (c.TopProducts.Count > 0) {<dt>Hay mua</dt><dd>@string.Join(", ", c.TopProducts)</dd>}
+        </dl>
+        @if (Model.Full)
+        {
+            <h3 class="op-h3">Doanh thu 90 ngày: <span class="num">@c.Revenue90d.ToString("N0")đ</span></h3>
+            <svg class="op-bars" viewBox="0 0 312 50" width="100%" height="50" role="img" aria-label="Doanh thu 13 tuần gần nhất">
+                @for (var i = 0; i < c.Revenue13Weeks.Count; i++)
+                {
+                    var val = c.Revenue13Weeks[i];
+                    var h = max == 0 ? 2 : Math.Max(2, (int)(46 * val / max));
+                    <rect x="@(i * 24 + 2)" y="@(48 - h)" width="18" height="@h" rx="3" class="@(val == 0 ? "zero" : "")"><title>@val.ToString("N0")đ</title></rect>
+                }
+            </svg>
+            <h3 class="op-h3">5 phiếu đơn gần nhất</h3>
+            @if (c.Last5Visits.Count == 0) {<p class="muted small">Chưa có phiếu đơn.</p>}
+            <ul class="omap-visits">
+                @foreach (var v in c.Last5Visits)
+                {
+                    <li>@if (v.PhotoId is { } pid) {<img src="/photos/@pid/thumb" alt="Ảnh phiếu đơn" loading="lazy" />}<span><b class="num">@Clock.ToLocal(v.VisitedAtUtc).ToString("dd/MM HH:mm")</b> @(v.Sold ? v.Amount.ToString("N0") + "đ" : "Không bán")<small class="muted d-block">@v.RepName</small></span></li>
+                }
+            </ul>
+            <div class="f-actions mt-2">
+                @if (c.Phone is { } call) {<a class="btn btn-outline-primary" href="tel:@call">Gọi</a>}
+                <a class="btn btn-primary" href="/admin/diem-ban/@c.Id">Mở hồ sơ</a>
+            </div>
+        }
+    </div>
+</article>

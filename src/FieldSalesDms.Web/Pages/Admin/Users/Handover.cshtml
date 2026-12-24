@@ -1,0 +1,17 @@
+@page "/admin/users/{id:guid}/handover"
+@model FieldSalesDms.Web.Pages.Admin.Users.HandoverModel
+@{ ViewData["Title"] = "Bàn giao máy cho " + Model.Account.FullName; ViewData["Sub"] = "Làm cùng chuyên viên tại văn phòng, xong bước nào tích bước đó."; }
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { (Model.Account.FullName, $"/admin/users/{Model.Account.Id}"), ((string)ViewData["Title"]!, null) }; }
+<form method="post" class="card-b" style="max-width:640px">
+    @if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+    <ol class="steps">
+    @for (var n = 0; n < UserAdminService.HandoverSteps.Length; n++)
+    {
+        <li><label class="form-check"><input type="checkbox" name="Steps" value="@n" checked="@Model.Steps.Contains(n)" class="form-check-input" /> @UserAdminService.HandoverSteps[n]</label></li>
+    }
+    </ol>
+    @if (Model.Account.MustChangePassword) {<p class="text-danger">Chuyên viên chưa tự đặt mật khẩu mới. Làm xong bước 3 thì bấm Hoàn tất.</p>}
+    <label class="form-label" for="h-d">Tên máy</label>
+    <input id="h-d" name="Device" value="@Model.Device" class="form-control" style="max-width:200px" placeholder="rep-01" autocomplete="off" />
+    <div class="text-end mt-3"><a class="btn btn-link" href="/admin/users/@Model.Account.Id">Để sau</a><button class="btn btn-primary">Hoàn tất bàn giao</button></div>
+</form>

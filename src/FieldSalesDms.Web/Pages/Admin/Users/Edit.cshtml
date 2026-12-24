@@ -1,0 +1,114 @@
+@page "/admin/users/{id:guid}"
+@model FieldSalesDms.Web.Pages.Admin.Users.EditModel
+@{
+    var u = Model.Account; var i = Model.Input!; var admin = Model.Me.Role == AppRoles.Admin;
+    ViewData["Title"] = u?.FullName ?? "Thêm người dùng";
+    string? Err(string f) => ViewData.ModelState.TryGetValue("Input." + f, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Người dùng", "/admin/users"), ((string)ViewData["Title"]!, null) }; }
+@if (Model.TempPassword is not null)
+{
+    <section class="card-b temp" role="status">
+        <h2>Mật khẩu tạm của @u!.FullName</h2>
+        <p class="pw" translate="no">@Model.TempPassword</p>
+        <p class="m-0">Gửi cho người dùng qua tin nhắn, phải đổi ở lần đăng nhập đầu. Mật khẩu này chỉ hiện một lần.@if (u.Status == AccountStatus.PendingHandover) {<text> Xong thì <a href="/admin/users/@u.Id/handover">bàn giao máy</a>.</text>}</p>
+    </section>
+}
+@if (Model.ActionError is not null) {<div class="alert alert-danger" role="alert">@Model.ActionError</div>}
+<div class="split">
+    <form method="post" action="/admin/users/@(u is null ? "new" : u.Id.ToString())" class="card-b">
+        @Html.AntiForgeryToken()
+        <div class="text-danger" role="alert">@Html.ValidationSummary(true)</div>
+        <div class="row g-3">
+            <div class="col-sm-6"><label class="form-label" for="u-n">Họ tên</label><input id="u-n" name="Input.FullName" value="@i.FullName" class="form-control" maxlength="100" autocomplete="off" /><span class="text-danger small">@Err("FullName")</span></div>
+            <div class="col-sm-6"><label class="form-label" for="u-p">Số điện thoại, dùng để đăng nhập</label><input id="u-p" name="Input.Phone" value="@i.Phone" class="form-control" inputmode="tel" maxlength="20" autocomplete="off" /><span class="text-danger small">@Err("Phone")</span></div>
+            @if (!Model.IsMe)
+            {
+                <div class="col-sm-6"><label class="form-label" for="u-r">Vai trò</label>
+                    <select id="u-r" name="Input.Role" class="form-select" data-role>@foreach (var r in AppRoles.All.Reverse().Where(r => UserAdminService.RolesFor(Model.Me).Contains(r))) {<option value="@r" selected="@(r == i.Role)">@AppRoles.Display(r)</option>}</select><span class="text-danger small">@Err("Role")</span></div>
+            }
+            <div class="col-sm-6"><label class="form-label" for="u-d">Ngày vào làm</label><input id="u-d" type="date" name="Input.StartDate" value="@(i.StartDate?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+            @if (!Model.IsMe)
+            {
+                <div class="col-sm-6" data-for="@AppRoles.Rep"><label class="form-label" for="u-b">Phân hiệu</label>
+                    <select id="u-b" name="Input.BranchId" class="form-select"><option value="">Chọn phân hiệu</option>@foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(b.Id == i.BranchId)">@b.Name</option>}</select><span class="text-danger small">@Err("BranchId")</span></div>
+                @if (u is null && Model.FreeAreas.Count > 0)
+                {
+                    <div class="col-sm-6" data-for="@AppRoles.Rep"><label class="form-label" for="u-a">Khu vực phụ trách</label>
+                        <select id="u-a" name="Input.SalesAreaId" class="form-select"><option value="">Giao sau</option>@foreach (var a in Model.FreeAreas) {<option value="@a.Id" selected="@(a.Id == i.SalesAreaId)">@a.Branch.Name: @a.Name</option>}</select><span class="text-danger small">@Err("SalesAreaId")</span><small class="muted">Chỉ hiện khu vực chưa có người phụ trách.</small></div>
+                }
+                @if (admin)
+                {
+                    <fieldset class="col-12" data-for="@AppRoles.Supervisor"><legend class="form-label">Phân hiệu phụ trách <small class="muted">(không chọn gì là thấy cả phòng)</small></legend>
+                        <input type="hidden" name="Input.SupervisorBranchIds" value="0" />
+                        <div class="checks">@foreach (var b in Model.Branches) {<label class="form-check"><input type="checkbox" name="Input.SupervisorBranchIds" value="@b.Id" checked="@(i.SupervisorBranchIds?.Contains(b.Id) == true)" class="form-check-input" /> @b.Name</label>}</div>
+                        <span class="text-danger small">@Err("SupervisorBranchIds")</span></fieldset>
+                }
+                else {<p class="col-12 muted m-0" data-for="@AppRoles.Supervisor">Giám sát mới phụ trách đúng các phân hiệu của bạn. Muốn khác thì nhờ Trưởng phòng đổi.</p>}
+            }
+            else if (u!.BranchId is not null) {<input type="hidden" name="Input.BranchId" value="@u.BranchId" />}
+        </div>
+        <div class="text-end mt-3"><a class="btn btn-link" href="/admin/users">Thôi</a><button class="btn btn-primary">@(u is null ? "Tạo tài khoản" : "Lưu")</button></div>
+    </form>
+    @if (u is not null)
+    {
+        <div class="stack">
+            <section class="card-b">
+                <h2>Tài khoản</h2>
+                <p><span class="tag @(u.Status switch { AccountStatus.Active => "ok", AccountStatus.PendingHandover => "info", _ => "warn" })">@Labels.Of(u.Status)</span>@if (u.MustChangePassword) {<span class="muted ms-2">Chưa tự đặt mật khẩu</span>}</p>
+                @if (Model.AccountRole == AppRoles.Rep)
+                {
+                    <p>@if (Model.Handover is { } h) {<text>Bàn giao máy <b>@h.DeviceName</b> ngày @Model.Local(h.CompletedAtUtc).ToString("dd/MM/yyyy"), người bàn giao @h.HandedOverBy.FullName.</text>} else {<text>Chưa bàn giao máy@(u.Status == AccountStatus.PendingHandover ? ", chưa lập phiếu thật được" : "").</text>}</p>
+                    @if (u.Status is AccountStatus.PendingHandover or AccountStatus.Active) {<a class="btn @(Model.Handover is null ? "btn-primary" : "btn-outline-primary")" href="/admin/users/@u.Id/handover">@(Model.Handover is null ? "Bàn giao máy" : "Bàn giao máy khác")</a>}
+                }
+            </section>
+            <section class="card-b">
+                <h2>Máy đang đăng nhập</h2>
+                @if (Model.Sessions.Count == 0) {<p class="muted m-0">Không có máy nào đang đăng nhập.</p>}
+                else
+                {
+                    <table class="table table-sm align-middle m-0 sess-t">
+                        <thead><tr><th scope="col">Máy</th><th scope="col" class="text-end">Đăng nhập</th><th scope="col" class="text-end">Dùng gần nhất</th><th scope="col"></th></tr></thead>
+                        <tbody>
+                        @foreach (var r in Model.Sessions)
+                        {
+                            <tr>
+                                <td>@r.Device@if (r.Current) {<span class="muted"> (máy này)</span>}</td>
+                                <td class="num">@Model.Local(r.CreatedAtUtc).ToString("dd/MM HH:mm")</td>
+                                <td class="num">@Model.Local(r.LastSeenAtUtc).ToString("dd/MM HH:mm")</td>
+                                <td class="text-end">@if (!r.Current)
+                                {
+                                    <form method="post" asp-page-handler="Revoke" asp-route-id="@u.Id" data-confirm="Đăng xuất @r.Device?">
+                                        <input type="hidden" name="sessionId" value="@r.Id" />
+                                        <button class="btn btn-sm btn-outline-danger">Đăng xuất</button>
+                                    </form>
+                                }</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </section>
+            @if (Model.IsMe) {<section class="card-b"><h2>Đây là tài khoản của bạn</h2><p class="m-0">Vai trò, phân hiệu và khóa tài khoản do người khác làm. <a href="/account/change-password">Đổi mật khẩu</a></p></section>}
+            else
+            {
+                <section class="card-b">
+                    <h2>Mất máy, quên mật khẩu</h2>
+                    <form method="post" class="d-flex flex-wrap gap-2 mb-3">
+                        <button class="btn btn-outline-primary" asp-page-handler="Reset" asp-route-id="@u.Id">Cấp mật khẩu tạm</button>
+                        <button class="btn btn-outline-primary" asp-page-handler="SignOut" asp-route-id="@u.Id">Đăng xuất mọi máy</button>
+                    </form>
+                    @if (u.Status == AccountStatus.Locked) {<form method="post" asp-page-handler="Unlock" asp-route-id="@u.Id"><button class="btn btn-outline-primary">Mở khóa</button></form>}
+                    else if (u.Status != AccountStatus.Left)
+                    {
+                        <form method="post" asp-page-handler="Lock" asp-route-id="@u.Id" data-undo-url="@Url.Page("/Admin/Users/Edit", "Unlock", new { id = u.Id })">
+                            <label class="form-label" for="u-l">Tạm khóa vì</label>
+                            <div class="d-flex gap-2"><input id="u-l" name="reason" class="form-control" maxlength="500" placeholder="Ví dụ: mất điện thoại" required /><button class="btn btn-outline-danger nw">Tạm khóa</button></div>
+                            <small class="muted">Đăng xuất ngay trên mọi máy. Chứng từ giữ nguyên.</small>
+                        </form>
+                    }
+                </section>
+            }
+        </div>
+    }
+</div>

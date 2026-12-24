@@ -1,0 +1,68 @@
+@page "/admin/distributors/entries"
+@model FieldSalesDms.Web.Pages.Admin.Distributors.EntriesModel
+@{
+    ViewData["Title"] = "Ghi số nhà phân phối"; ViewData["Sub"] = "Có phiếu ngày nào, ghi ngày đó.";
+    var i = Model.Input!; var report = Model.IsReport; var editing = Model.EditId is not null;
+    string? Err(string f) => ViewData.ModelState.TryGetValue("Input." + f, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+<div class="bar"><a href="/admin/distributors">Nhà phân phối</a>@if (Model.CanEdit) {<a class="btn btn-outline-primary" href="/admin/import/cong-ty-xuat">Nhập nhiều phiếu từ Excel</a>}</div>
+<div class="split">
+    <div class="stack">
+        @if (Model.CanEdit)
+        {
+            <form method="post" action="@Model.Here(Model.EditId)" class="card-b" id="f">
+                @Html.AntiForgeryToken()
+                <nav class="chips" aria-label="Loại số"><a href="/admin/distributors/entries?npp=@Model.Selected" aria-current="@(report ? null : "true")">Công ty xuất</a><a href="/admin/distributors/entries?npp=@Model.Selected&ban-ra=true" aria-current="@(report ? "true" : null)">Nhà phân phối báo bán ra</a></nav>
+                <div class="text-danger" role="alert">@Html.ValidationSummary(true)</div>
+                @if (Model.Distributors.Count == 0) {<p class="empty">Chưa có nhà phân phối nào đang hoạt động. <a href="/admin/distributors">Đăng ký và duyệt trước.</a></p>}
+                else
+                {
+                    <div class="row g-3">
+                        <div class="col-12"><label class="form-label" for="e-d">Nhà phân phối</label><select id="e-d" name="Input.DistributorId" class="form-select" @(editing ? null : "data-go")>@foreach (var d in Model.Distributors) {<option value="@d.Id" selected="@(d.Id == (i.DistributorId == 0 ? Model.Selected : i.DistributorId))">@d.Name, @d.Province.Name</option>}</select><span class="text-danger small">@Err("DistributorId")</span></div>
+                        @if (report)
+                        {
+                            <div class="col-sm-4"><label class="form-label" for="e-a">Bán ra từ ngày</label><input id="e-a" type="date" name="Input.A" value="@(i.A?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+                            <div class="col-sm-4"><label class="form-label" for="e-b">Đến ngày</label><input id="e-b" type="date" name="Input.B" value="@(i.B?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+                            <div class="col-sm-4"><label class="form-label" for="e-c">Ngày nhận báo cáo</label><input id="e-c" type="date" name="Input.C" value="@(i.C?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+                            <span class="text-danger small mt-1">@Err("FromDate") @Err("ReceivedOn")</span>
+                        }
+                        else
+                        {
+                            <div class="col-sm-5"><label class="form-label" for="e-a">Ngày xuất</label><input id="e-a" type="date" name="Input.A" value="@(i.A?.ToString("yyyy-MM-dd"))" class="form-control" /><span class="text-danger small">@Err("ShippedOn")</span></div>
+                            <div class="col-sm-7"><label class="form-label" for="e-n">Số phiếu xuất của công ty</label><input id="e-n" name="Input.No" value="@i.No" class="form-control" maxlength="40" autocomplete="off" placeholder="PX-2026-…" /><span class="text-danger small">@Err("CompanyDocNo")</span></div>
+                        }
+                    </div>
+                    <div class="rowedit mt-3">@foreach (var p in Model.Products) {<label><span>@p.ShortName</span><input name="Input.Quantities[@p.Id]" value="@(i.Quantities?.GetValueOrDefault(p.Id))" class="form-control text-end" inputmode="numeric" autocomplete="off" placeholder="bao" /></label>}</div>
+                    <span class="text-danger small">@Err("Quantities")</span>
+                    @if (report) {<small class="muted d-block">Kỳ này không bán thì điền 0.</small>}
+                    @if (editing) {<div class="mt-3"><label class="form-label" for="e-r">Lý do sửa hoặc xóa</label><input id="e-r" name="Input.Reason" value="@i.Reason" class="form-control" maxlength="500" /><span class="text-danger small" role="alert">@Err("Reason")</span></div>}
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        @if (editing) {<button class="btn btn-outline-danger me-auto" formaction="@Model.Here(Model.EditId)&amp;handler=Delete">Xóa</button><a class="btn btn-link" href="@Model.Here()">Thôi</a>}
+                        <button class="btn btn-primary">@(report ? "Lưu số bán ra" : "Lưu phiếu công ty xuất")</button>
+                    </div>
+                }
+            </form>
+        }
+        <section class="card-b">
+            <h2>Vừa ghi</h2>
+            <ul class="rows">
+                @foreach (var r in Model.Recent)
+                {
+                    <li><div><b>@(r.IsReport ? "Báo bán ra" : "Công ty xuất") @r.Total.ToString("N0") bao, @r.Distributor</b><small class="muted d-block">@r.When@(r.No == "" ? "" : ", " + r.No)@(r.What == "" ? "" : ": " + r.What)</small></div>
+                        @if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/distributors/entries?sua=@r.Id@(r.IsReport ? "&ban-ra=true" : "")" aria-label="Sửa @r.No @r.When">Sửa</a>}</li>
+                }
+            </ul>
+            @if (Model.Recent.Count == 0) {<p class="empty">Chưa ghi phiếu nào.</p>}
+        </section>
+    </div>
+    @if (Model.Ledger is not null)
+    {
+        <div class="stack">
+            <section class="card-b"><h2>Sổ của @Model.Distributors.First(d => d.Id == Model.Selected).Name</h2><partial name="Distributors/_LedgerPanel" model="Model.Ledger" /></section>
+            <section class="card-b"><h2>Bán ra đi đâu</h2>
+                @if (Model.Ledger.Total.TeamShare is { } share) {<p>Chuyên viên phòng: <b>@share.ToString("P0")</b> (@Model.Ledger.Total.RepReceived.ToString("N0") bao)<br />Kênh khác: <b>@Model.Ledger.Total.OtherChannel.ToString("N0") bao</b></p>} else {<p class="muted">Chưa có số bán ra.</p>}
+                <small class="muted">Phần của chuyên viên tự cộng từ phiếu nhận hàng.</small>
+            </section>
+        </div>
+    }
+</div>

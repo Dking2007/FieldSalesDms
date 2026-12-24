@@ -1,0 +1,30 @@
+@model OutletProfile
+@inject IClock Clock
+@{
+    // Dòng thời gian gộp phiếu đơn, đổi giai đoạn và phản hồi sản phẩm mới, mới nhất trước
+    var items = Model.Visits.Select(v => (At: v.VisitedAtUtc, Kind: v.IsCancelled ? "cancel" : v.Sold ? "sold" : "nosale",
+            Title: (v.IsCancelled ? "Đã hủy · " : "") + (v.Sold ? $"Bán {v.Amount:N0}đ" : "Không bán") + " · " + v.RepName,
+            Sub: v.Sold ? v.Lines : "Lý do: " + (v.Reason ?? "không ghi") + (v.Note is { Length: > 0 } n ? " · " + n : ""), Photo: v.PhotoId))
+        .Concat(Model.StageHistory.Select(h => (At: h.AtUtc, Kind: "stage", Title: $"Chuyển giai đoạn → {Labels.Of(h.To)}",
+            Sub: (h.By ?? "Phần mềm tự tính") + (h.Reason is { Length: > 0 } r ? " · " + r : ""), Photo: (Guid?)null)))
+        .OrderByDescending(x => x.At).Take(30).ToList();
+}
+<section class="card-b op-tl">
+    <h2>Dòng thời gian</h2>
+    @if (items.Count == 0) {<p class="muted m-0">Chưa có lượt ghé nào.</p>}
+    @foreach (var it in items)
+    {
+        <div class="e e-@it.Kind">
+            <time class="num">@Clock.ToLocal(it.At).ToString("dd/MM")</time><i class="dt"></i>
+            <div><b>@it.Title</b><span>@it.Sub</span></div>
+            @if (it.Photo is { } ph) {<a href="/photos/@ph" target="_blank" rel="noopener"><img src="/photos/@ph/thumb" alt="Ảnh lượt ghé" loading="lazy" /></a>}
+        </div>
+    }
+</section>
+@if (Model.NewProductFeedback.Count > 0)
+{
+    <section class="card-b">
+        <h2>Phản hồi sản phẩm mới</h2>
+        <ul class="op-list">@foreach (var f in Model.NewProductFeedback) {<li><span class="num">@f.Date.ToString("dd/MM")</span> <b>@f.Product</b>: @f.Feedback <small class="muted">· @f.RepName</small></li>}</ul>
+    </section>
+}

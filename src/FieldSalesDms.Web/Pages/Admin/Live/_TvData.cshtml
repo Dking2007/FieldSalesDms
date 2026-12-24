@@ -1,0 +1,79 @@
+@model FieldSalesDms.Web.Pages.Admin.Live.TvModel
+@* Một lần làm mới trình chiếu: 6 số (bấm mở bảng liên quan), 5 bảng (bấm chọn), dữ liệu lớp bản đồ. Không có số tiền của từng người (BR-198). *@
+@{
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var t = Model.Live.Totals;
+}
+<aside class="tv-figs">
+    <button type="button" class="tv-k" data-open="reps"><span><partial name="_Icon" model="@("cart")" />Bán hôm nay</span><b class="num tv-sold">@t.Sold.ToString("N0", vi)</b><small>bao</small></button>
+    <button type="button" class="tv-k" data-open="feed"><span><partial name="_Icon" model="@("receipt")" />Phiếu đơn</span><b class="num">@t.Visits.ToString("N0", vi)</b><small>@t.SoldVisits.ToString("N0", vi) có bán</small></button>
+    <button type="button" class="tv-k" data-open="feed"><span><partial name="_Icon" model="@("store")" />Điểm rải</span><b class="num">@t.SpreadOutlets.ToString("N0", vi)</b><small>điểm</small></button>
+    <button type="button" class="tv-k" data-open="chain"><span><partial name="_Icon" model="@("truck")" />Nhập từ nhà phân phối</span><b class="num tv-recv">@t.Received.ToString("N0", vi)</b><small>bao · @t.ReceiptCount lượt</small></button>
+    <button type="button" class="tv-k" data-open="prod"><span><partial name="_Icon" model="@("chart")" />Doanh thu</span><b class="num">@((t.Revenue / 1_000_000m).ToString("N1", vi))</b><small>triệu đồng</small></button>
+    <button type="button" class="tv-k" data-open="reps"><span><partial name="_Icon" model="@("users")" />Đang hoạt động</span><b class="num">@t.Active</b><small>/ @t.Reps chuyên viên</small></button>
+</aside>
+<section class="tv-panels">
+    <nav class="tv-tabs" role="tablist">
+        @foreach (var ((key, title), i) in FieldSalesDms.Web.Pages.Admin.Live.TvModel.Panels.Select((p, i) => (p, i)))
+        {
+            <button type="button" role="tab" data-tab="@key"><partial name="_Icon" model="@(key switch { "feed" => "activity", "reps" => "users", "prov" => "map", "chain" => "truck", _ => "box" })" /><kbd>@(i + 1)</kbd>@title</button>
+        }
+    </nav>
+    <div class="tv-panel" data-panel="feed">
+        <div class="tv-chips" role="group" aria-label="Lọc việc">
+            <button type="button" data-ft="all" aria-pressed="true">Tất cả</button><button type="button" data-ft="sold" aria-pressed="false">Bán</button><button type="button" data-ft="recv" aria-pressed="false">Nhập hàng</button><button type="button" data-ft="nosale" aria-pressed="false">Không bán</button>
+        </div>
+        <ul class="tv-feed">
+            @foreach (var e in Model.Live.Batch.Events.Reverse().Take(30))
+            {
+                var k = LiveLabels.Css(e.Kind);
+                <li class="lev-@k" data-key="@e.Key" data-k="@k">
+                    @if (e.PhotoUrl is { } ph) {<img class="tv-ph" src="@ph" alt="" loading="lazy" width="48" height="40" />} else {<span class="tv-ph noimg"><partial name="_Icon" model="@(k == "recv" ? "truck" : "store")" /></span>}
+                    <div class="tv-fm"><b>@(e.OutletName ?? e.Place ?? LiveLabels.Text(e))</b><small>@e.RepName</small></div>
+                    <div class="tv-fr"><b class="@k">@(e.Kind switch { LiveEventKind.VisitSold => $"{e.Quantity.ToString("N0", vi)} bao", LiveEventKind.Receipt => $"+{e.Quantity.ToString("N0", vi)} bao", _ => LiveLabels.Text(e) })</b><small class="num">@Model.Clock.ToLocal(e.AtUtc).ToString("HH:mm")</small></div>
+                </li>
+            }
+            @if (Model.Live.Batch.Events.Count == 0) {<li class="muted">Hôm nay chưa có phiếu nào.</li>}
+        </ul>
+    </div>
+    <div class="tv-panel" data-panel="reps" id="tv-reps">
+        <table class="tv-t">
+            <thead><tr><th scope="col">Chuyên viên</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Phiếu</th><th scope="col" class="text-end">Bao</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model.Live.Positions.OrderByDescending(p => p.SoldQuantity).ThenBy(p => p.Name))
+            {
+                <tr><td>@if (p.Lat is not null) {<button type="button" class="tv-rep" data-rep="@p.RepId"><i class="dot @LiveLabels.Css(p.Freshness)"></i>@p.Name</button>} else {<span><i class="dot silent"></i>@p.Name</span>}</td>
+                    <td>@LiveLabels.State(p.State)</td><td class="text-end num">@p.Visits</td><td class="text-end num">@p.SoldQuantity.ToString("N0", vi)</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="tv-panel" data-panel="prov">
+        <table class="tv-t">
+            <thead><tr><th scope="col">Tỉnh</th><th scope="col" class="text-end">Bao</th><th scope="col" class="text-end">Phiếu có bán</th><th scope="col" class="text-end">Triệu đồng</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Provinces) {<tr><td>@r.Name</td><td class="text-end num">@r.Quantity.ToString("N0", vi)</td><td class="text-end num">@r.SoldVisits</td><td class="text-end num">@((r.Revenue / 1_000_000m).ToString("N1", vi))</td></tr>}
+            @if (Model.Provinces.Count == 0) {<tr><td colspan="4" class="muted">Hôm nay chưa có số bán.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <div class="tv-panel" data-panel="chain">
+        <table class="tv-t">
+            <thead><tr><th scope="col">Nhà phân phối</th><th scope="col" class="text-end">Bao nhập hôm nay</th><th scope="col" class="text-end">Lượt</th></tr></thead>
+            <tbody>
+            @foreach (var d in Model.Distributors) {<tr><td>@d.Name</td><td class="text-end num">@d.Quantity.ToString("N0", vi)</td><td class="text-end num">@d.Receipts</td></tr>}
+            @if (Model.Distributors.Count == 0) {<tr><td colspan="3" class="muted">Hôm nay chưa có phiếu nhận.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <div class="tv-panel" data-panel="prod">
+        <table class="tv-t">
+            <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Bao</th><th scope="col" class="text-end">Điểm mua</th><th scope="col" class="text-end">Triệu đồng</th></tr></thead>
+            <tbody>
+            @foreach (var (r, ri) in Model.Products.Select((r, ri) => (r, ri))) {<tr><td><partial name="_ProductName" model="@((r.Name, ri))" /></td><td class="text-end num">@r.Quantity.ToString("N0", vi)</td><td class="text-end num">@r.OutletsWithOrder</td><td class="text-end num">@((r.Revenue / 1_000_000m).ToString("N1", vi))</td></tr>}
+            @if (Model.Products.Count == 0) {<tr><td colspan="4" class="muted">Hôm nay chưa có số bán.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+</section>
+<script type="application/json" data-tvmap>@Html.Raw(Model.MapJson())</script>

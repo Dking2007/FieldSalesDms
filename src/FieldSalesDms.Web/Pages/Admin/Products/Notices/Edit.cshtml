@@ -1,0 +1,74 @@
+@page "/admin/san-pham/thong-bao/soan/{id:int?}"
+@model FieldSalesDms.Web.Pages.Admin.Products.Notices.EditModel
+@{
+    ViewData["Title"] = Model.Id is null ? "Soạn thông báo" : "Sửa thông báo nháp";
+    ViewData["Sub"] = Model.IsAutoDraft ? "Phần mềm tự soạn khi đổi bảng giá hoặc có sản phẩm mới. Sửa lại cho đúng rồi đăng." : "Đăng rồi thì không sửa được nội dung, chỉ gỡ.";
+}
+@section Tabs {<partial name="_SubNav" model="NavMenu.ProductTabs" />}
+<div class="split">
+    <form method="post" enctype="multipart/form-data" class="card-b nt-form" data-nt-form>
+        @if (Model.Error("") is { } general) {<div class="alert alert-danger py-2" role="alert">@general</div>}
+        <div class="mb-3">
+            <span class="form-label d-block">Loại</span>
+            <div class="pick" role="radiogroup" aria-label="Loại thông báo">
+                @foreach (var t in NoticeLabels.Order)
+                {
+                    <label><input type="radio" name="Input.Type" value="@t" checked="@(Model.Input.Type == t)" /><span>@NoticeLabels.Type(t)</span></label>
+                }
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="nt-title">Tiêu đề</label>
+            <input id="nt-title" name="Input.Title" value="@Model.Input.Title" maxlength="120" class="form-control @(Model.Error("Input.Title") is null ? "" : "is-invalid")" data-nt-title />
+            @if (Model.Error("Input.Title") is { } et) {<div class="invalid-feedback d-block">@et</div>}
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="nt-body">Nội dung</label>
+            <textarea id="nt-body" name="Input.Body" rows="5" maxlength="4000" class="form-control @(Model.Error("Input.Body") is null ? "" : "is-invalid")" data-nt-body>@Model.Input.Body</textarea>
+            @if (Model.Error("Input.Body") is { } eb) {<div class="invalid-feedback d-block">@eb</div>}
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="nt-image">Ảnh (không bắt buộc)</label>
+            @if (Model.ImagePath is { } img) {<img src="/uploads/@img" alt="" class="nt-thumb" />}
+            <input id="nt-image" type="file" name="image" accept="image/jpeg,image/png,image/webp" class="form-control @(Model.Error("image") is null ? "" : "is-invalid")" />
+            @if (Model.Error("image") is { } ei) {<div class="invalid-feedback d-block">@ei</div>}
+        </div>
+        <fieldset class="mb-3">
+            <legend class="form-label">Gửi đến</legend>
+            <div class="pick">
+                @foreach (var b in Model.Branches)
+                {
+                    <label><input type="checkbox" name="Input.BranchIds" value="@b.Id" checked="@Model.Input.BranchIds.Contains(b.Id)" /><span>@b.Name</span></label>
+                }
+            </div>
+            <small class="muted">@(Model.CanWholeDepartment ? "Không chọn phân hiệu nào là gửi toàn phòng." : "Không chọn là gửi mọi phân hiệu bạn phụ trách.")</small>
+            @if (Model.Error("Input.BranchIds") is { } ebr) {<div class="text-danger" role="alert">@ebr</div>}
+        </fieldset>
+        <div class="mb-3 form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="nt-must" name="Input.RequireAck" value="true" checked="@Model.Input.RequireAck" data-nt-must />
+            <label class="form-check-label" for="nt-must">Bắt buộc xác nhận "Đã hiểu"</label>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="nt-exp">Hiện đến hết ngày</label>
+            <input id="nt-exp" type="date" name="Input.ExpiresOn" value="@Model.Input.ExpiresOn?.ToString("yyyy-MM-dd")" class="form-control @(Model.Error("Input.ExpiresOn") is null ? "" : "is-invalid")" style="max-width:220px" />
+            @if (Model.Error("Input.ExpiresOn") is { } ee) {<div class="invalid-feedback d-block">@ee</div>}
+        </div>
+        <input type="hidden" name="Input.ProductId" value="@Model.Input.ProductId" />
+        <div class="d-flex gap-2 justify-content-end">
+            <button class="btn btn-outline-primary" asp-page-handler="Save" asp-route-id="@Model.Id">Lưu nháp</button>
+            <button class="btn btn-primary" asp-page-handler="Publish" asp-route-id="@Model.Id">Đăng thông báo</button>
+        </div>
+    </form>
+    <aside class="card-b">
+        <h2>Chuyên viên sẽ thấy</h2>
+        <div class="nt-phone">
+            <span class="nt-kind" data-nt-pv-kind>@(Model.Input.RequireAck ? "Bắt buộc đọc" : NoticeLabels.Type(Model.Input.Type))</span>
+            <h3 data-nt-pv-title>@(string.IsNullOrWhiteSpace(Model.Input.Title) ? "Chưa có tiêu đề" : Model.Input.Title)</h3>
+            <p data-nt-pv-body>@Model.Input.Body</p>
+            <span class="nt-phone-btn" data-nt-pv-btn>@(Model.Input.RequireAck ? "Đã hiểu" : "Đóng")</span>
+        </div>
+    </aside>
+</div>
+@section Scripts {
+    <script src="~/js/notice-form.js" asp-append-version="true"></script>
+}

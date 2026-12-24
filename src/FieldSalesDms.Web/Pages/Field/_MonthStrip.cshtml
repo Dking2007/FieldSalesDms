@@ -1,0 +1,10 @@
+@model MonthSoFar
+@* Dải tháng ở Hôm nay (F2): số bao tháng này, tháng trước cùng ngày. Không có chỉ tiêu, không có thanh tiến độ (BR-114). *@
+@{
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var pm = Model.AsOf.AddMonths(-1);
+}
+<a class="f-month" href="/field/toi/ket-qua" aria-label="Tháng @Model.AsOf.Month đã bán @Model.Quantity.ToString("N0", vi) bao, tháng @pm.Month cùng ngày @Model.PrevMonthQuantity.ToString("N0", vi) bao. Xem kết quả của tôi">
+    <b>Tháng @Model.AsOf.Month</b>
+    <span>Đã bán <strong class="num">@Model.Quantity.ToString("N0", vi)</strong> bao, tháng @pm.Month cùng ngày <span class="num">@Model.PrevMonthQuantity.ToString("N0", vi)</span></span>
+</a>

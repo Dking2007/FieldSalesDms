@@ -1,0 +1,45 @@
+@model FieldSalesDms.Web.Pages.Admin.Goods.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@{
+    var rows = Model.Rows;
+    var products = rows.Select(r => (r.ProductId, r.ProductName)).Distinct().ToList();
+    var order = rows.Select((r, i) => (r.ProductId, i)).GroupBy(x => x.ProductId).ToDictionary(g => g.Key, g => g.Min(x => x.i));
+    products = products.OrderBy(p => order[p.ProductId]).ToList();
+    var branches = rows.GroupBy(r => (r.BranchId, r.BranchName)).ToList();
+    static string Cover(int total, decimal avg) => avg > 0 ? $"{Math.Floor(Math.Max(0, total) / avg):0} ngày" : "—";
+}
+<p class="muted">Cả phạm vi đang giữ <b class="text-body">@rows.Sum(r => r.Current).ToString("N0") bao</b>. Ô đỏ là hàng sắp hết, ô vàng là hàng đang thừa, theo bán bình quân 28 ngày.</p>
+<section class="card-t">
+    <table class="table align-middle m-0 onhand">
+        <thead><tr><th scope="col">Chuyên viên</th>@foreach (var p in products) {<th scope="col" class="text-end">@p.ProductName</th>}<th scope="col" class="text-end">Tổng</th><th scope="col" class="text-end">Đủ bán</th>@if (Model.CanAdjust) {<th scope="col"></th>}</tr></thead>
+        <tbody>
+        @foreach (var b in branches)
+        {
+            foreach (var g in b.GroupBy(r => r.RepId))
+            {
+                var first = g.First();
+                var total = g.Sum(r => r.Current);
+                <tr>
+                    <td><a href="/admin/doi-ngu/@first.RepId/hang-hoa" data-tt="@first.RepName|Còn @total.ToString("N0") bao, đủ bán @Cover(total, g.Sum(r => r.AvgDaily28))|Bấm để xem nhập, bán của người này"><b>@first.RepName</b></a><small class="muted d-block">@first.BranchName</small></td>
+                    @foreach (var p in products)
+                    {
+                        var r = g.FirstOrDefault(x => x.ProductId == p.ProductId);
+                        <td class="text-end num" data-current="@(r is null ? "" : $"{r.RepId}:{r.ProductId}")">@if (r is null) {<span class="muted">—</span>} else {<b class="lv @IndexModel.LevelClass(r.Level)" title="@Labels.Of(r.Level)">@(r.Current == 0 ? "Hết" : r.Current.ToString("N0"))</b>}</td>
+                    }
+                    <td class="text-end num"><b>@total.ToString("N0")</b></td>
+                    <td class="text-end num">@Cover(total, g.Sum(r => r.AvgDaily28))</td>
+                    @if (Model.CanAdjust) {<td class="acts"><a class="btn btn-sm btn-outline-primary" href="/admin/dieu-chinh-ton?repId=@first.RepId" aria-label="Điều chỉnh tồn của @first.RepName">Điều chỉnh</a></td>}
+                </tr>
+            }
+            <tr class="grp">
+                <td>Tổng @b.Key.BranchName</td>
+                @foreach (var p in products) {<td class="text-end num">@b.Where(r => r.ProductId == p.ProductId).Sum(r => r.Current).ToString("N0")</td>}
+                <td class="text-end num">@b.Sum(r => r.Current).ToString("N0")</td>
+                <td class="text-end num">@Cover(b.Sum(r => r.Current), b.Sum(r => r.AvgDaily28))</td>
+                @if (Model.CanAdjust) {<td></td>}
+            </tr>
+        }
+        @if (rows.Count == 0) {<tr><td colspan="@(products.Count + 4)" class="empty">Chưa có hàng trên tay trong phạm vi này.</td></tr>}
+        </tbody>
+    </table>
+</section>

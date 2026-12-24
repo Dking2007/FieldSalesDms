@@ -1,0 +1,9 @@
+@page "/field/s/{slug}"
+@{
+    var it = NavMenu.Find(NavMenu.Field, (string)RouteData.Values["slug"]!);
+    if (it is null) { Response.StatusCode = 404; ViewData["Title"] = "Không tìm thấy"; return; }
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = it.Title;
+}
+@if (it is not null) { <partial name="_Soon" model="it" /> }

@@ -1,0 +1,10 @@
+@model FieldSalesDms.Web.Pages.Admin.Live.IndexModel
+@* Phản hồi của một lần hỏi máy chủ: dòng sự kiện mới (chèn lên đầu bảng tin), con trỏ mới, dải số, danh sách và vị trí chuyên viên thay tại chỗ. *@
+@foreach (var e in Model.Live.Batch.Events.Reverse())
+{
+    <partial name="_LiveEvent" model="(Model, e)" />
+}
+<div id="live-poll" hx-swap-oob="true" hx-get="@Model.PollUrl" hx-trigger="every @(Model.Live.RefreshSeconds)s" hx-target="#feed" hx-swap="afterbegin"></div>
+<div id="live-strip" class="ops-strip mb-3" hx-swap-oob="true"><partial name="_LiveStrip" model="Model.Live.Totals" /></div>
+<div id="live-reps" hx-swap-oob="true"><partial name="_LiveReps" model="Model.Live.Positions" /></div>
+<script id="live-pos" type="application/json" hx-swap-oob="true">@Html.Raw(Model.PositionsJson())</script>

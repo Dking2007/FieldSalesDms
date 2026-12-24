@@ -1,0 +1,21 @@
+@model (int Page, int Pages, int Total, string Unit)
+@* "page" là tên dành riêng của Razor Pages nên tham số trang là "p" *@
+@{
+    string Url(int page)
+    {
+        var q = Context.Request.Query.Where(x => x.Key != "p").ToDictionary(x => x.Key, x => (string?)x.Value.ToString());
+        q["p"] = page.ToString();
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Context.Request.Path, q);
+    }
+}
+<div class="pager">
+    <span class="muted num">@Model.Total.ToString("N0", new System.Globalization.CultureInfo("vi-VN")) @Model.Unit</span>
+    @if (Model.Pages > 1)
+    {
+        <nav aria-label="Chuyển trang">
+            @if (Model.Page > 1) {<a class="btn btn-sm btn-outline-primary" href="@Url(Model.Page - 1)">Trước</a>}
+            <span class="num">Trang @Model.Page / @Model.Pages</span>
+            @if (Model.Page < Model.Pages) {<a class="btn btn-sm btn-outline-primary" href="@Url(Model.Page + 1)">Sau</a>}
+        </nav>
+    }
+</div>

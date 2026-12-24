@@ -1,0 +1,15 @@
+@model IReadOnlyList<RouteStop>
+@inject IClock Clock
+<div id="omap-route-list" data-count="@Model.Count">
+    @if (Model.Count == 0) {<p class="muted m-0">Ngày này chuyên viên chưa có phiếu đơn nào ở điểm có vị trí.</p>}
+    else
+    {
+        <p class="muted small m-0">Thứ tự các điểm đã đến, không phải đường đi thật.</p>
+        <ol class="omap-route">
+            @foreach (var r in Model)
+            {
+                <li data-lat="@GeoPoint.Text(r.Lat)" data-lng="@GeoPoint.Text(r.Lng)" data-sold="@(r.Sold ? 1 : 0)" data-open="@r.OutletId"><b class="num">@Clock.ToLocal(r.VisitedAtUtc).ToString("HH:mm")</b> @r.OutletName <small class="muted">@(r.Sold ? "bán" : "không bán")</small></li>
+            }
+        </ol>
+    }
+</div>

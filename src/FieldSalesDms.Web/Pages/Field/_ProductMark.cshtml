@@ -1,0 +1,3 @@
+@model (string Name, int Key)
+@* Ô màu và biểu tượng mặt hàng (design-system "Màu và biểu tượng mặt hàng"); Key là mã sản phẩm để màu không đổi khi lọc hay đổi thứ tự *@
+<span class="f-pmark">@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Mark(Model.Name, Model.Key, 36))</span>

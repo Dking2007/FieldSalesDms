@@ -1,0 +1,77 @@
+@page "/admin/audit"
+@model FieldSalesDms.Web.Pages.Admin.AuditModel
+@{
+    // Màu và biểu tượng từng loại như mẫu A14 (design/mockups.html)
+    (string Icon, string Color) Look(string g) => g switch
+    {
+        "Chứng từ" => ("receipt", "#B45309"), "Danh mục" => ("list", "#7C3AED"), "Cấu hình và quyền" => ("gear", "#2A55BD"), "KPI" => ("chart", "#0F8F7E"),
+        "Điểm bán" => ("store", "#15803D"), "Kho lưu trữ" => ("lock", "#B91C1C"), "Tài khoản" => ("user", "#64748B"), _ => ("history", "#64748B"),
+    };
+}
+@functions {
+    private static string Extra(AuditRow r) => string.Join(" · ", new[] { r.Field, string.IsNullOrWhiteSpace(r.Reason) ? "" : "Lý do: " + r.Reason }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+@{
+    void Change(AuditRow r)
+    {
+        @if (r.OldValue is not null || r.NewValue is not null) {<span class="muted">@(r.OldValue ?? "")</span>@if (r.OldValue is not null && r.NewValue is not null) {<span> → </span>}<span>@(r.NewValue ?? "")</span>}
+    }
+}
+@{ ViewData["Title"] = "Nhật ký sửa đổi"; ViewData["Sub"] = "Ai sửa gì, lúc nào, giá trị cũ và mới, lý do. Không ai xóa được nhật ký này."; }
+<form method="get" class="bar filters audit-bar" action="/admin/audit">
+    <label class="visually-hidden" for="au-from">Từ ngày</label>
+    <input class="form-control" type="date" id="au-from" name="From" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    <label class="visually-hidden" for="au-to">Đến ngày</label>
+    <input class="form-control" type="date" id="au-to" name="To" value="@Model.To?.ToString("yyyy-MM-dd")" />
+    <select class="form-select" name="nguoi" aria-label="Người thực hiện">
+        <option value="">Mọi người</option>
+        @foreach (var (id, name) in Model.People) { <option value="@id" selected="@(Model.UserId == id)">@name</option> }
+    </select>
+    <select class="form-select" name="loai" aria-label="Loại">
+        <option value="">Mọi loại</option>
+        @foreach (var g in Model.Groups) { <option value="@g" selected="@(Model.Group == g)">@AuditLabels.GroupLabel(g)</option> }
+    </select>
+    <label class="visually-hidden" for="au-q">Tìm</label>
+    <input class="form-control" type="search" id="au-q" name="q" value="@Model.Search" placeholder="Tìm theo người, lý do, mục" />
+    <button class="btn btn-primary">Xem</button>
+    <a class="btn btn-link" href="/admin/audit">7 ngày qua</a>
+    <a class="btn btn-outline-primary ms-auto" href="@Url.Page("/Admin/Audit", "Export", new { Model.From, Model.To, nguoi = Model.UserId, loai = Model.Group, q = Model.Search })">Xuất Excel</a>
+</form>
+@if (Model.Rows.Total == 0)
+{
+    <div class="card-b"><p class="muted m-0">Không có thay đổi nào trong khoảng này.</p></div>
+}
+else
+{
+    <div class="card-t">
+        <table class="table align-middle m-0 audit-table">
+            <thead><tr><th scope="col">Lúc</th><th scope="col">Người thực hiện</th><th scope="col">Loại</th><th scope="col">Nội dung</th><th scope="col">Cũ → Mới</th></tr></thead>
+            @foreach (var day in Model.Rows.Items.GroupBy(r => DateOnly.FromDateTime(r.AtLocal)))
+            {
+                <tbody>
+                    <tr class="audit-day"><th colspan="5" scope="rowgroup">@Model.DayTitle(day.Key)</th></tr>
+                    @foreach (var block in AuditQueryService.Blocks(day))
+                    {
+                        var r = block[0];
+                        var many = block.Count > 1;
+                        <tr>
+                            <td class="num nw">@r.AtLocal.ToString("HH:mm")</td>
+                            <td class="nw">@r.Who</td>
+                            <td class="nw"><span class="au-g"><i style="background:@Look(r.GroupLabel).Color"><partial name="_Icon" model="@Look(r.GroupLabel).Icon" /></i>@r.GroupLabel</span></td>
+                            <td>@r.What@if (many) {<text> · <b class="num">@block.Count</b> mục</text>}else if (Extra(r) is { Length: > 0 } extra) {<small class="au-x">@extra</small>}</td>
+                            <td class="au-ch">
+                                @if (!many) { Change(r); }
+                                else if (block.Any(x => x.OldValue is not null || x.NewValue is not null || Extra(x).Length > 0))
+                                {
+                                    <details class="au-m"><summary>Xem @block.Count mục</summary>
+                                        <ol>@foreach (var x in block) {<li>@{ Change(x); }@if (Extra(x) is { Length: > 0 } e) {<small class="au-x">@e</small>}</li>}</ol></details>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table>
+    </div>
+    <partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "thay đổi")' />
+}

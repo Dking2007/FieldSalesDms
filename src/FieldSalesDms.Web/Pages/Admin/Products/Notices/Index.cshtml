@@ -1,0 +1,55 @@
+@page "/admin/san-pham/thong-bao"
+@model FieldSalesDms.Web.Pages.Admin.Products.Notices.IndexModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = "Thông báo";
+    ViewData["Sub"] = "Thông báo bắt buộc: chuyên viên phải bấm \"Đã hiểu\" mới vào việc.";
+}
+@section Tabs {<partial name="_SubNav" model="NavMenu.ProductTabs" />}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    @if (Model.CanSend)
+    {
+        <a class="btn btn-primary" href="/admin/san-pham/thong-bao/soan">Soạn thông báo</a>
+    }
+    <a class="btn btn-link" href="?luuTru=@(!Model.Archived)">@(Model.Archived ? "Ẩn thông báo lưu trữ" : "Xem cả thông báo lưu trữ")</a>
+</div>
+@if (Model.Rows.Count == 0)
+{
+    <p class="muted">Chưa có thông báo nào.</p>
+}
+<div class="nt-list">
+    @foreach (var n in Model.Rows)
+    {
+        <article class="card-b nt-card">
+            <div class="nt-head">
+                <span class="nt-kind nt-@n.Type.ToString().ToLowerInvariant()">@NoticeLabels.Type(n.Type)</span>
+                <small>@IndexModel.StateLabel(n.State)@(n.PublishedAtUtc is { } p ? ", đăng " + Clock.ToLocal(p).ToString("dd/MM") : "")@(n.RequireAck ? ", bắt buộc xác nhận" : "") · @n.Target</small>
+            </div>
+            <b class="nt-title">@(n.Title == "" ? "Chưa có tiêu đề" : n.Title)</b>
+            @if (n.State == NoticeState.Draft)
+            {
+                @if (n.IsAutoDraft) {<small class="muted">Phần mềm tự soạn</small>}
+                @if (n.CanManage) {<div><a class="btn btn-outline-primary btn-sm mt-2" href="/admin/san-pham/thong-bao/soan/@n.Id">Sửa rồi đăng</a></div>}
+            }
+            else
+            {
+                @if (Model.Who.TryGetValue(n.Id, out var who) && who.Count > 0)
+                {
+                    <div class="ntd" role="list" aria-label="Người nhận">
+                        @foreach (var w in who.OrderBy(w => (n.RequireAck ? w.AcknowledgedAtUtc : w.ViewedAtUtc) is null).ThenBy(w => w.RepName).Take(30))
+                        {
+                            var done = (n.RequireAck ? w.AcknowledgedAtUtc : w.ViewedAtUtc) is not null;
+                            <span role="listitem" title="@w.RepName: @(done ? (n.RequireAck ? "đã xác nhận" : "đã đọc") : "chưa " + (n.RequireAck ? "xác nhận" : "đọc"))"><partial name="_Avatar" model="@((w.RepName, done ? (string?)null : "mute"))" /></span>
+                        }
+                        @if (who.Count > 30) {<small class="muted">+@(who.Count - 30)</small>}
+                    </div>
+                }
+                <div class="nt-foot">
+                    <span><b>@n.Done / @n.Targets</b> người đã @(n.RequireAck ? "xác nhận" : "đọc")</span>
+                    <meter min="0" max="@Math.Max(1, n.Targets)" value="@n.Done" aria-label="Số người đã @(n.RequireAck ? "xác nhận" : "đọc")"></meter>
+                    <a href="/admin/san-pham/thong-bao/@n.Id">@(n.Done < n.Targets ? $"Xem {n.Targets - n.Done} người chưa {(n.RequireAck ? "xác nhận" : "đọc")}" : "Xem chi tiết")</a>
+                </div>
+            }
+        </article>
+    }
+</div>

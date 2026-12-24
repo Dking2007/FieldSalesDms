@@ -1,0 +1,204 @@
+@page "/field/phieu-don/{outletId:int}"
+@model FieldSalesDms.Web.Pages.Field.PhieuDon.FormModel
+@using System.Globalization
+@{
+    var f = Model.F;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    ViewData["Back"] = "/field";
+    ViewData["BackText"] = "Hôm nay";
+    ViewData["Title"] = Model.Edit is not null ? "Sửa phiếu đơn" : Model.Mode == EntryMode.Backfilled ? "Nhập bù" : "Phiếu đơn";
+    var usual = f.Usual.Where(u => u.Value > 0 && f.Products.Any(p => p.ProductId == u.Key)).ToList();
+    var usualText = string.Join(", ", usual.Select(u => $"{f.Products.First(p => p.ProductId == u.Key).Name} {u.Value.ToString("N0", vi)}"));
+    var newProducts = f.Products.Where(p => p.IsNew).ToList();
+    var inv = CultureInfo.InvariantCulture;
+    // Biểu tượng cho lý do không bán theo bản mẫu; lý do do văn phòng thêm sau dùng biểu tượng chung
+    static string ReasonIcon(string name) => name switch
+    {
+        "Còn hàng" => "box", "Đóng cửa" => "lock", "Chủ vắng" => "user", "Chê giá" => "tag",
+        _ when name.StartsWith("Dùng hàng") => "alert", "Khác" => "pen", _ => "msg",
+    };
+}
+@if (Model.Blocked is { } blocked)
+{
+    <p class="f-card f-err" role="alert">@blocked</p>
+    <a class="btn btn-primary f-big w-100" href="/field">Về Hôm nay</a>
+}
+else
+{
+<form class="f-visit" data-visit-form novalidate
+      data-outlet-id="@f.OutletId" data-outlet-name="@f.OutletName" data-rep="@f.RepName" data-mode="@Model.Mode" data-visit-id="@(Model.Edit?.VisitId)"
+      data-backfill-at="@Model.BackfillUtcIso" data-outlet-lat="@(f.OutletLat?.ToString(inv))" data-outlet-lng="@(f.OutletLng?.ToString(inv))"
+      data-radius="@Model.CheckInRadius" data-familiar-radius="@Model.FamiliarRadius" data-familiar-candidate="@(f.FamiliarCandidate ? "1" : "0")"
+      data-require-photo="@(Model.RequirePhoto ? "1" : "0")" data-photo-id="@(Model.Edit?.PhotoId)" data-requires-reason="@(f.RequiresReason && Model.Edit is null ? "1" : "0")">
+    <section class="f-card f-shop">
+        <b class="f-shop-name">@f.OutletName</b>
+        <small class="muted f-shop-meta">@(f.OwnerName is { } owner ? owner + " · " : "")@if (f.Phone is { } phone) {<a class="f-tel" href="tel:@phone"><partial name="_Icon" model="@("call")" />@PhoneNumber.Format(phone)</a>} else {<text>@f.Address</text>}</small>
+        @if (Model.Mode == EntryMode.OnSite && Model.Edit is null)
+        {
+            <p class="f-gps" data-gps aria-live="polite">Đang lấy vị trí…</p>
+        }
+        <details class="f-propose">
+            <summary aria-label="Sửa thông tin điểm bán">Sửa</summary>
+            <p class="muted">Thông tin cũ giữ nguyên tới khi Giám sát duyệt.</p>
+            <label class="form-label" for="pName">Tên điểm bán</label>
+            <input class="form-control form-control-lg" id="pName" data-propose="Name" value="@f.OutletName" maxlength="150" />
+            <label class="form-label" for="pOwner">Tên chủ</label>
+            <input class="form-control form-control-lg" id="pOwner" data-propose="OwnerName" value="@f.OwnerName" maxlength="100" />
+            <label class="form-label" for="pPhone">Số điện thoại</label>
+            <input class="form-control form-control-lg" id="pPhone" data-propose="Phone" value="@f.Phone" inputmode="tel" maxlength="15" />
+            <label class="form-label" for="pAddr">Địa chỉ</label>
+            <input class="form-control form-control-lg" id="pAddr" data-propose="Address" value="@f.Address" maxlength="250" />
+            <p class="f-err" data-propose-msg hidden></p>
+            <button type="button" class="btn btn-outline-primary f-big w-100 mt-2" data-propose-send>Gửi đề xuất sửa</button>
+        </details>
+    </section>
+
+    @if (f.Estimate is { } est)
+    {
+        <p class="f-note" data-estimate>
+            @(est.AskWhy ? "Quá lâu chưa lấy hàng, có thể đang lấy hàng nơi khác: hỏi lý do. " : est.LeftApprox is { } left ? $"Ước còn khoảng {left.ToString("N0", vi)} bao từ lần lấy trước. " : "Chắc đã hết hàng, nên chào ngay. ")
+            @(usual.Count > 0 ? "Nên mang " + usualText + "." : "")
+        </p>
+    }
+    @if (Model.Edit?.Message is { } fixMsg) { <p class="f-alert">@fixMsg</p> }
+    @if (Model.BackfillLocal is { } bl && !(Model.Mode == EntryMode.OnSite && Model.Edit is null))
+    {
+        <p class="f-note"><span class="tag warn">@VisitFlagLabels.Backfilled</span> Ghé lúc @bl.ToString("HH:mm, dd/MM", inv). Nhập bù không lấy vị trí.</p>
+    }
+
+    <fieldset class="f-seg f-seg2" aria-label="Kết quả">
+        <label><input type="radio" name="Result" value="Sold" checked="@(Model.Result == VisitResult.Sold)" /><span>Bán</span></label>
+        <label><input type="radio" name="Result" value="NotSold" checked="@(Model.Result == VisitResult.NotSold)" /><span>Không bán</span></label>
+    </fieldset>
+
+    <div data-when="Sold">
+        @if (usual.Count > 0)
+        {
+            <button type="button" class="btn btn-outline-primary f-big w-100 mb-2" data-usual="@string.Join(",", usual.Select(u => $"{u.Key}:{u.Value}"))">Như lần trước: @usualText</button>
+        }
+        <div class="f-chips" role="group" aria-label="Cộng nhanh vào sản phẩm đang chọn" data-chips="@string.Join(",", f.QuantityChips)">
+            @foreach (var c in f.QuantityChips) { <button type="button" data-chip="@c">+@c</button> }
+        </div>
+        @foreach (var p in f.Products)
+        {
+            var held = Model.HeldFor(p);
+            var q = Model.QuantityOf(p.ProductId);
+            <div class="f-prod @(held <= 0 && q == 0 ? "dim" : "")" data-prod data-id="@p.ProductId" data-price="@p.Price.ToString(inv)" data-held="@held" data-name="@p.Name" data-unit="@p.Unit">
+                <partial name="/Pages/Field/_ProductMark.cshtml" model="(p.Name, p.ProductId)" />
+                <span class="f-prod-name">
+                    <b>@p.Name @if (p.IsNew) { <span class="tag ok">MỚI</span> }</b>
+                    <small data-left>@(held > 0 ? $"Còn {held.ToString("N0", vi)}" : "Hết trên tay") · @p.Price.ToString("N0", vi)đ</small>
+                    <small class="f-err" data-over hidden></small>
+                    <button type="button" class="f-link" data-fixq hidden></button>
+                </span>
+                <span class="f-step">
+                    <button type="button" data-add="-1" aria-label="Bớt một @p.Unit @p.Name">−</button>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" value="@(q > 0 ? q : null)" placeholder="0" aria-label="Số @p.Unit @p.Name" />
+                    <button type="button" data-add="1" aria-label="Thêm một @p.Unit @p.Name">+</button>
+                </span>
+            </div>
+        }
+    </div>
+
+    @{ var askAlways = f.RequiresReason && Model.Edit is null; }
+    <div data-when="@(askAlways ? null : "NotSold")">
+        @if (askAlways)
+        {
+            <h2 class="f-lb">Điểm này lâu không lấy hàng, vì sao?</h2>
+            <p class="f-note">Chọn lý do trước khi lưu, kể cả khi điểm lấy hàng lại.</p>
+        }
+        else
+        {
+            <h2 class="f-lb">Lý do</h2>
+        }
+        <div class="f-reasons" role="radiogroup" aria-label="@(askAlways ? "Lý do lâu không lấy hàng" : "Lý do không bán")">
+            @foreach (var r in f.NoSaleReasons)
+            {
+                var on = (Model.Edit?.ReasonId ?? (askAlways ? null : f.DefaultNoSaleReasonId)) == r.Id;
+                <label><input type="radio" name="NoSaleReasonId" value="@r.Id" checked="@on" data-needs-note="@(r.RequiresNote ? "1" : "0")" /><span><partial name="_Icon" model="@ReasonIcon(r.Name)" />@r.Name</span></label>
+            }
+        </div>
+    </div>
+
+    @if (newProducts.Count > 0)
+    {
+        <section class="f-feedback" data-feedback>
+            <h2 class="f-lb">Sản phẩm mới, điểm chưa lấy thì nói gì? <span class="muted">(không bắt buộc)</span></h2>
+            @foreach (var p in newProducts)
+            {
+                <div class="f-fb" data-fb="@p.ProductId">
+                    <b>@p.Name</b>
+                    <div class="f-reasons">
+                        @foreach (var (value, label) in FieldSalesDms.Web.Pages.Field.PhieuDon.FormModel.FeedbackChoices)
+                        {
+                            <label><input type="radio" name="fb-@p.ProductId" value="@value" checked="@Model.FeedbackIs(p.ProductId, value)" /><span>@label</span></label>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="f-cam" data-photo-box>
+        <h2 class="f-lb">Ảnh xác nhận <small class="muted" data-photo-hint></small></h2>
+        @* Màn camera phủ kín (F3c): khung ngắm, dấu sẽ in lên ảnh, vị trí đã lấy một lần lúc mở phiếu; không có nút chọn ảnh có sẵn (BR-161) *@
+        <div class="f-camx" data-cam-view role="dialog" aria-modal="true" aria-label="Chụp ảnh" hidden>
+            <div class="f-camx-top">
+                <button type="button" class="f-camx-close" data-cam-close aria-label="Đóng camera"><partial name="_Icon" model="@("x")" /></button>
+                <span class="f-camx-gps" data-cam-gps hidden></span>
+            </div>
+            <div class="f-camx-stage">
+                <video playsinline muted data-cam-video></video>
+                <i class="f-camx-frame" aria-hidden="true"></i>
+                <div class="f-camx-stamp" data-cam-stamp aria-hidden="true"></div>
+            </div>
+            <p class="f-camx-hint"><partial name="_Icon" model="@("lock")" />Chỉ chụp trực tiếp, không chọn ảnh có sẵn</p>
+            <div class="f-camx-bar"><button type="button" class="f-camx-shut" data-cam-shot aria-label="Chụp ảnh"><i></i></button></div>
+        </div>
+        <img class="f-cam-pic" data-cam-pic alt="Ảnh vừa chụp" src="@(Model.Edit?.PhotoId is { } pid ? $"/photos/{pid}/thumb" : null)" hidden="@(Model.Edit?.PhotoId is null)" />
+        <button type="button" class="btn btn-outline-primary f-big w-100" data-cam-open><partial name="_Icon" model="@("camera")" /> <span data-cam-label>@(Model.Edit?.PhotoId is null ? "Chụp ảnh" : "Chụp lại")</span></button>
+        <input type="file" accept="image/*" capture="environment" data-cam-fallback hidden />
+    </section>
+
+    <h2 class="f-lb">Ghi chú <span class="muted">(không bắt buộc)</span></h2>
+    @if (f.NoteChips.Count > 0)
+    {
+        <div class="f-notes">
+            @foreach (var n in f.NoteChips) { <button type="button" data-note-chip>@n</button> }
+        </div>
+    }
+    <textarea class="form-control f-text" name="Note" rows="2" maxlength="500" placeholder="Chỉ ghi thói quen mua hàng, ví dụ hay lấy hàng sáng thứ Hai" aria-label="Ghi chú">@Model.Edit?.Note</textarea>
+
+    @if (f.NeedsOwnerConsent)
+    {
+        <label class="f-consent">
+            <input type="checkbox" name="OwnerConsent" value="true" />
+            <span><b>Chủ điểm đã đồng ý</b><small>@ConsentTexts.OutletOwner</small></span>
+        </label>
+    }
+
+    <p class="f-err" data-err role="alert" hidden></p>
+    <div class="f-foot">
+        <span class="f-sum">Tổng tiền <b class="num" data-total>0 đ</b></span>
+        <button type="submit" class="btn btn-primary f-big" data-save>Lưu phiếu</button>
+    </div>
+</form>
+
+<section class="f-done" data-done hidden aria-live="polite">
+    <div class="f-done-ok"><partial name="_Icon" model="@("check")" /></div>
+    <h2 data-done-title>Đã lưu</h2>
+    <p data-done-text></p>
+    <div data-done-more></div>
+    <div class="f-done-acts" data-done-acts>
+        <a class="btn btn-primary f-big w-100" href="/field">Về Hôm nay</a>
+        <a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/phieu-don">Lập phiếu điểm khác</a>
+    </div>
+</section>
+}
+@section Scripts {
+    <script src="~/js/photo.js" asp-append-version="true"></script>
+    <script src="~/js/camera.js" asp-append-version="true"></script>
+    <script src="~/js/draft.js" asp-append-version="true"></script>
+    <script src="~/js/geo.js" asp-append-version="true"></script>
+    <script src="~/js/visit-form.js" asp-append-version="true"></script>
+}

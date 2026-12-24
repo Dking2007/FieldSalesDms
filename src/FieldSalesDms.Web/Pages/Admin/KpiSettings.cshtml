@@ -1,0 +1,107 @@
+@page "/admin/settings/kpi"
+@model FieldSalesDms.Web.Pages.Admin.KpiSettingsModel
+@{
+    ViewData["Title"] = "Trọng số KPI";
+    ViewData["Sub"] = "Mỗi lần sửa đều ghi nhật ký. Lưu xong, điểm tạm tính của các tháng chưa chốt được tính lại; tháng đã chốt giữ nguyên.";
+    var byId = Model.Kpis.ToDictionary(k => k.Id);
+}
+<div class="kpi-set">
+    <section class="card-b">
+        <h2>Mốc so sánh tháng @Model.Month.Month/@Model.Month.Year</h2>
+        <p class="muted">Phần mềm tự tính, không ai sửa tay. Chỉ để thấy xu hướng, không phải mức phải đạt.
+            Doanh thu và sản lượng của mỗi khu vực được so với chính nó cùng kỳ năm trước; khu vực chưa đủ một năm dữ liệu thì so với bình quân 3 tháng gần nhất.</p>
+        <form method="get" class="d-flex gap-2 align-items-center mb-2">
+            <label for="thang" class="muted small">Tháng</label>
+            <input type="month" id="thang" name="thang" class="form-control form-control-sm" style="max-width:180px" value="@Model.Month.ToString("yyyy-MM")" />
+            <button class="btn btn-sm btn-outline-primary">Xem</button>
+        </form>
+        @if (Model.Baselines.Count == 0) {<p class="muted">Chưa có chuyên viên nào trong phạm vi.</p>}
+        else
+        {
+            var maxQ = Math.Max(Model.Baselines.Max(x => x.Quantity ?? 0), 1);
+            var firstBranch = true;
+            <div class="tg-list">
+            @foreach (var g in Model.Baselines.GroupBy(x => x.Branch).OrderBy(g => g.Key == "" ? 1 : 0).ThenBy(g => g.Key))
+            {
+                <details class="tgh" open="@firstBranch">
+                    <summary><partial name="_Icon" model="@("chev")" /><span><b>@(g.Key == "" ? "Chưa có phân hiệu" : g.Key)</b><small>@g.Count() khu vực</small></span><b class="num">@FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(g.Sum(x => x.Quantity ?? 0)) bao</b></summary>
+                    @foreach (var b in g)
+                    {
+                        <div class="tgr">
+                            <span><b>@(b.Area ?? "Chưa có khu vực")</b> <small class="muted">@b.RepName</small>@if (b.Source != FieldSalesDms.Web.Services.BaselineSource.SameMonthLastYear) {<text> </text><span class="tag @(b.Source is null ? "warn" : "")">@b.SourceLabel</span>}</span>
+                            <span class="tgb" title="@(b.Area ?? b.RepName): @FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(b.Quantity) bao, @FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(b.Revenue)đ"><i style="width:@(((b.Quantity ?? 0) * 100m / maxQ).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></span>
+                            <span class="text-end">@if (b.Quantity is null) {<span class="muted">—</span>} else {<b class="num">@FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(b.Quantity) bao</b><small class="muted d-block num">@FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(b.Revenue)đ</small>}</span>
+                        </div>
+                    }
+                </details>
+                firstBranch = false;
+            }
+            </div>
+            <p class="muted small mt-2">Mốc đi theo khu vực, không theo người. Người mới nhận khu vực có sẵn dùng mốc của khu vực đó, nhân mức kỳ vọng với chuyên viên mới.</p>
+        }
+    </section>
+
+    <form method="post" asp-page-handler="Weights" asp-route-thang="@Model.MonthQuery" class="card-b" id="kpi-weights" data-dirty-bar>
+        <h2>Trọng số</h2>
+        <p class="muted">Điểm từng KPI = thực tế so với mục tiêu, tối đa 120 điểm. Tổng điểm tính theo trọng số các KPI đang dùng.</p>
+        <div class="kpi-stk" aria-hidden="true">@foreach (var g in Model.Kpis.Select(k => k.Group).Distinct().OrderBy(g => g)) {<i data-stk="@((int)g)" title="@FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.GroupName(g)"></i>}</div>
+        @for (var i = 0; i < Model.Rows.Count; i++)
+        {
+            var r = Model.Rows[i];
+            var k = byId[r.Id];
+            var first = i == 0 || byId[Model.Rows[i - 1].Id].Group != k.Group;
+            if (first)
+            {
+                <h3 class="kpi-grp" data-group="@((int)k.Group)">@FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.GroupName(k.Group) <span class="kpi-grp-sum"></span></h3>
+            }
+            <div class="kpi-row" data-group="@((int)k.Group)">
+                <input type="hidden" name="Rows[@i].Id" value="@r.Id" />
+                <label class="kpi-name"><input type="checkbox" class="form-check-input" name="Rows[@i].IsActive" value="true" checked="@r.IsActive" data-kpi-on /> @k.Name</label>
+                <div class="kpi-w" role="group" aria-label="Trọng số @k.Name">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-step="-1" aria-label="Giảm">−</button>
+                    <input type="number" min="0" max="100" class="form-control form-control-sm" name="Rows[@i].Weight" value="@r.Weight" data-kpi-w aria-label="Trọng số @k.Name" />
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-step="1" aria-label="Tăng">+</button>
+                </div>
+                <div class="kpi-t">
+                    @if (FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.AutoTargetText(k.Code) is { } auto) {<span class="muted small">@auto</span>}
+                    else {<input class="form-control form-control-sm" name="Rows[@i].Target" value="@r.Target" inputmode="decimal" aria-label="Mục tiêu chung @k.Name" /><span class="muted small">@k.Unit</span>}
+                </div>
+            </div>
+        }
+        <p class="kpi-sum" data-kpi-total aria-live="polite"></p>
+        <p class="muted small">Xếp loại A, B, C từ @string.Join(", ", Model.Thresholds.Take(3)) điểm, đổi ở <a href="/admin/settings">Cấu hình</a>. Ai được xem điểm: đổi ở <a href="/admin/roles">Phân quyền</a>.</p>
+        <div class="savebar dbar" role="region" aria-label="Thay đổi chưa lưu">
+            @if (Model.WeightError is not null) {<div class="text-danger w-100" role="alert">@Model.WeightError</div>}
+            <span class="dbar-n"><b>0</b> thay đổi chưa lưu</span>
+            <input name="Reason" class="form-control" placeholder="Lý do, ghi vào nhật ký" aria-label="Lý do đổi" maxlength="500" />
+            <button type="button" class="btn btn-outline-primary" data-dirty-cancel>Hủy</button>
+            <button class="btn btn-primary">Lưu trọng số</button>
+        </div>
+    </form>
+
+    <section class="card-b">
+        <h2>Mục tiêu riêng từng chuyên viên, tháng @Model.Month.Month/@Model.Month.Year</h2>
+        <p class="muted">Ghi đè mục tiêu chung cho một người trong một tháng. Doanh thu, sản lượng và độ phủ sản phẩm mới luôn tự tính, không đặt riêng.</p>
+        @if (Model.RepTargets.Count == 0) {<p class="muted">Chưa có mục tiêu riêng nào trong tháng này.</p>}
+        else
+        {
+            <ul class="rows">
+            @foreach (var t in Model.RepTargets)
+            {
+                <li><span><b>@t.RepName</b> · @t.KpiName: @FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.Number(t.Target) @t.Unit</span></li>
+            }
+            </ul>
+        }
+        <form method="post" asp-page-handler="Target" asp-route-thang="@Model.MonthQuery" class="row g-2">
+            @if (Model.TargetError is not null) {<div class="text-danger" role="alert">@Model.TargetError</div>}
+            <div class="col-sm-4"><label class="form-label" for="TargetRepId">Chuyên viên</label>
+                <select class="form-select" id="TargetRepId" name="TargetRepId">@foreach (var (id, name) in Model.Reps) {<option value="@id">@name</option>}</select></div>
+            <div class="col-sm-4"><label class="form-label" for="TargetKpiId">KPI</label>
+                <select class="form-select" id="TargetKpiId" name="TargetKpiId">@foreach (var k in Model.Kpis.Where(k => FieldSalesDms.Web.Pages.Admin.KpiSettingsModel.AutoTargetText(k.Code) is null)) {<option value="@k.Id">@k.Name</option>}</select></div>
+            <div class="col-sm-2"><label class="form-label" for="TargetValue">Mục tiêu</label>
+                <input class="form-control" id="TargetValue" name="TargetValue" inputmode="decimal" placeholder="Để trống: bỏ" /></div>
+            <div class="col-sm-2 d-flex align-items-end"><button class="btn btn-outline-primary w-100">Lưu</button></div>
+        </form>
+    </section>
+</div>
+@section Scripts {<script src="~/js/kpi-weights.js" asp-append-version="true"></script>}

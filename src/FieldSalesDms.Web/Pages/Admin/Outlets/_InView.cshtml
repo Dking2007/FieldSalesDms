@@ -1,0 +1,23 @@
+@model PagedList<OutletListRow>
+@inject IClock Clock
+@{ var today = Clock.BusinessDate(Clock.UtcNow); }
+<div id="omap-inview-list">
+    @if (Model.Total == 0) {<p class="muted">Không có điểm bán nào trong khung. Thu nhỏ bản đồ hoặc bỏ bớt bộ lọc.</p>}
+    @foreach (var o in Model.Items)
+    {
+        <button type="button" class="omap-row" data-open="@o.Id" data-at="@(o.Lat is { } la && o.Lng is { } ln ? $"{GeoPoint.Text(la)},{GeoPoint.Text(ln)}" : null)">
+            <span><b>@o.Name</b><small>@o.Commune · @(o.RepName ?? "Chưa giao")</small></span>
+            <span class="omap-row-r"><partial name="_Stage" model="o.Stage" />
+                @if (o.NextExpectedSale is { } n && n < today) {<small class="late">Trễ @(today.DayNumber - n.DayNumber) ngày</small>}
+                else if (o.LastSaleAtUtc is { } ls) {<small class="muted">mua @Clock.ToLocal(ls).ToString("dd/MM")</small>}</span>
+        </button>
+    }
+    @if (Model.Pages > 1)
+    {
+        <div class="omap-pg">
+            <button type="button" class="btn btn-sm btn-outline-primary" data-page="@(Model.Page - 1)" disabled="@(Model.Page <= 1)">Trước</button>
+            <span class="num muted">Trang @Model.Page / @Model.Pages · @Model.Total.ToString("N0") điểm</span>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-page="@(Model.Page + 1)" disabled="@(Model.Page >= Model.Pages)">Sau</button>
+        </div>
+    }
+</div>

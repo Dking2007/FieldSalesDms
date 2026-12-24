@@ -1,0 +1,162 @@
+@page "/admin/san-pham"
+@model FieldSalesDms.Web.Pages.Admin.Products.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.Products
+@using FieldSalesDms.Web.Services.Insights
+@inject ScopeService Scope
+@{
+    var canMarket = (await Scope.CurrentAsync()).Can(Perm.MarketView);
+    ViewData["Title"] = "Sản phẩm";
+    ViewData["Sub"] = "Chọn một mặt hàng để xem sức bán, độ phủ và nơi bán mạnh.";
+    var r = Model.ByBranch;
+    var o = Model.Overview;
+    static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+@section Tabs {<partial name="_SubNav" model="Model.Tabs" />}
+@if (o.Cards.Count == 0)
+{
+    <section class="card-b"><p class="muted m-0">Chưa có sản phẩm nào đang bán.</p></section>
+    return;
+}
+<nav class="packs" aria-label="Chọn mặt hàng">
+    @foreach (var c in o.Cards)
+    {
+        <a class="pk" href="?sp=@c.Id" aria-current="@(c.Id == Model.ProductId ? "true" : null)" style="--c:@ProductLook.Color(c.Name, c.Index)">
+            <span class="pk-art">@Html.Raw(ProductLook.Pack(c.Name, c.Index, 84))</span>
+            <span class="pk-b"><b>@c.Name</b>@if (Model.Health.FirstOrDefault(h => h.ProductId == c.Id) is { } ch) {var l = IndexModel.Look(ch); <em class="vd @l.Tone"><partial name="_Icon" model="l.Icon" />@l.Label</em>}<small>@c.Price.ToString("N0") đ mỗi bao</small><strong class="num">@c.Qty.ToString("N0")</strong><small>bao trong tháng @o.AsOf.Month</small>
+                <span class="pk-bar"><i style="width:@c.SharePct.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></i></span>
+                <small><b>@IndexModel.Pct(c.SharePct)</b> tổng số bao</small>
+                <small>@if (c.Pct is { } p) {@MiniChart.Delta(p, "cùng kỳ")} else if (c.LaunchDate is { } ld) {<text>Mới bán từ @ld.ToString("d/M")</text>} else {<text>Chưa có số cùng kỳ</text>}</small></span>
+        </a>
+    }
+</nav>
+@if (o.Focus is { } f)
+{
+    <section class="card-b phero" style="--c:@ProductLook.Color(f.Card.Name, f.Card.Index)">
+        <div class="phero-art">@Html.Raw(ProductLook.Pack(f.Card.Name, f.Card.Index, 168))</div>
+        <div class="phero-b">
+            <h2>@Html.Raw(ProductLook.Mark(f.Card.Name, f.Card.Index, 34))@f.Card.Name</h2>
+            @if (Model.Mine is { } mine)
+            {
+                var look = IndexModel.Look(mine);
+                <p class="ph-say"><em class="vd @look.Tone"><partial name="_Icon" model="look.Icon" />@look.Label</em><span>@IndexModel.Say(mine)@if (Model.Together.Count > 0) {<text> Thường được lấy cùng @string.Join(" và ", Model.Together.Select(t => t.Name)).</text>}</span></p>
+            }
+            <p>@(string.IsNullOrWhiteSpace(f.SellingPoints) ? "" : f.SellingPoints + " ")Số liệu tháng @o.AsOf.Month đến hết ngày @o.AsOf.ToString("d/M").</p>
+            <dl>
+                <div><dt>Đã bán</dt><dd class="num">@f.Card.Qty.ToString("N0") bao</dd><small>@if (f.Card.Pct is { } fp) {@MiniChart.Delta(fp, "cùng kỳ")}</small></div>
+                <div><dt>Doanh thu</dt><dd class="num">@((f.Revenue / 1_000_000m).ToString("#,##0.#", vi)) triệu</dd><small>giá @f.Card.Price.ToString("N0") đ mỗi bao</small></div>
+                <div><dt>Điểm có mua</dt><dd class="num">@f.Buyers.ToString("N0")</dd><small>trong @f.Outlets.ToString("N0") điểm bán, 90 ngày qua</small></div>
+                <div><dt>Mua lại</dt><dd class="num">@(f.RepeatPct is { } rp ? IndexModel.Pct(rp) : "Chưa có")</dd><small>điểm mua từ 2 ngày trở lên, 90 ngày qua</small></div>
+                <div><dt>Hàng trên tay</dt><dd class="num">@f.OnHand.ToString("N0") bao</dd><small>@(f.DaysCover is { } dc ? $"đủ bán {dc.ToString("0.#", vi)} ngày" : "chưa đủ số để tính ngày")</small></div>
+            </dl>
+        </div>
+    </section>
+    var (maxMonth, maxArea) = (Math.Max(1, f.Months.Max(m => m.Qty)), Math.Max(1, f.Areas.Select(a => a.Qty).DefaultIfEmpty(0).Max()));
+    <div class="dy2 mt-3" style="--c:@ProductLook.Color(f.Card.Name, f.Card.Index)">
+        <section class="card-b"><h2>Sức bán 12 tháng</h2>
+            <div class="dhr" role="img" aria-label="Số bao từng tháng: @string.Join(", ", f.Months.Select(m => $"tháng {m.Month.Month} {m.Qty:N0}"))">
+                @foreach (var m in f.Months)
+                {
+                    var tip = $"Tháng {m.Month:M/yyyy}|{m.Qty.ToString("N0", vi)} bao{(m.Month == f.Months[^1].Month ? ", chưa hết tháng" : "")}";
+                    var bar = new Microsoft.AspNetCore.Html.HtmlString($"<i class=\"{(m.Month == f.Months[^1].Month ? "part" : "")}\" style=\"height:{m.Qty * 100 / maxMonth}%\"></i><span>T{m.Month.Month}</span>");
+                    // Bấm cột tháng: sang Thị trường đúng tháng, đúng sản phẩm, xem theo khu vực (như bản mẫu)
+                    if (canMarket) {<a href="/admin/thi-truong?sp=@f.Card.Id&cap=thang&ngay=@m.Month.ToString("yyyy-MM-01")" data-tt="@tip|Bấm để xem theo khu vực">@bar</a>}
+                    else {<div data-tt="@tip">@bar</div>}
+                }
+            </div>
+            <small class="muted">Cột gạch chéo là tháng này, chưa hết tháng.</small>
+        </section>
+        <section class="card-b"><h2>Khu vực bán nhiều, tháng @o.AsOf.Month</h2>
+            @foreach (var (area, qty) in f.Areas) {<div class="dnb"><span><b>@area</b></span><span class="blt"><i style="width:@(qty * 100 / maxArea)%"></i></span><b class="num">@qty.ToString("N0")</b></div>}
+            @if (f.Areas.Count == 0) {<p class="muted m-0">Tháng này chưa bán.</p>}
+        </section>
+    </div>
+}
+@if (Model.Health.Count > 1)
+{
+    <section class="card-b mt-3 phl" id="danh-gia">
+        <h2>Đánh giá các mặt hàng</h2>
+        <p class="muted">Có mặt và mua lại tính trong 90 ngày, nhịp bán theo 12 tuần đã hết. Vạch đứng là ngưỡng 50%, dải nhạt là khoảng có thể lệch.</p>
+        <div class="table-responsive"><table class="table align-middle">
+            <thead><tr><th scope="col">Mặt hàng</th><th scope="col">Đánh giá</th><th scope="col" data-sortable>Có mặt</th><th scope="col" data-sortable>Mua lại</th><th scope="col" data-sortable>Nhịp 12 tuần</th><th scope="col" class="text-end" data-sortable>Hàng trên tay</th></tr></thead>
+            <tbody>
+                @foreach (var h in Model.Health)
+                {
+                    var l = IndexModel.Look(h);
+                    var tone = h.Trend.Call switch { TrendCall.Up => "good", TrendCall.Down => "weak", _ => "none" };
+                    <tr class="@(h.ProductId == Model.ProductId ? "on" : null)">
+                        <td><a href="?sp=@h.ProductId"><partial name="_ProductName" model="(h.Name, h.Index)" /></a></td>
+                        <td><em class="vd @l.Tone" data-tt="@l.Label|@IndexModel.Say(h)"><partial name="_Icon" model="l.Icon" />@l.Label</em></td>
+                        <td data-sort="@F(h.Reach)"><span class="mtr"><b class="num">@IndexModel.Pct((decimal)h.Reach)</b><span class="mtr-b" data-tt="Có mặt|@h.Buyers.ToString("N0", vi) trong @h.Outlets.ToString("N0", vi) điểm bán"><i style="width:@F(h.Reach)%"></i></span></span></td>
+                        <td data-sort="@F(h.Repeat ?? -1)">@if (h.Repeat is { } rep) {<span class="mtr"><b class="num">@IndexModel.Pct((decimal)rep)</b><span class="mtr-b" data-tt="Mua lại|@IndexModel.Pct((decimal)rep) số điểm đã mua|Có thể từ @IndexModel.Pct((decimal)h.RepeatLow) đến @IndexModel.Pct((decimal)h.RepeatHigh)"><i style="width:@F(rep)%"></i><u style="left:@F(h.RepeatLow)%;width:@F(h.RepeatHigh - h.RepeatLow)%"></u></span></span>} else {<span class="muted">Chưa có</span>}</td>
+                        <td data-sort="@F(h.Trend.Call is TrendCall.Up or TrendCall.Down ? h.Trend.WeeklyPct!.Value : 0)"><span class="tr12 @tone">@MiniChart.Spark(h.Weeks, tone, 96, 30)<span>@IndexModel.TrendText(h.Trend)</span></span></td>
+                        <td class="text-end num" data-sort="@h.OnHand">@h.OnHand.ToString("N0", vi)<small class="d-block muted">@(h.DaysCover is { } days ? $"đủ bán {days.ToString("0.#", vi)} ngày" : "")</small></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <details class="how"><summary>Cách đánh giá</summary>
+            <ul>
+                <li><b>Trụ cột:</b> từ 50% điểm bán có mua và từ 50% điểm đó mua lại.</li>
+                <li><b>Còn chỗ mở rộng:</b> dưới 50% điểm bán có mua, nhưng nơi đã mua thì mua lại đều.</li>
+                <li><b>Nhiều nơi lấy, ít mua lại:</b> từ 50% điểm bán có mua, dưới 50% mua lại.</li>
+                <li><b>Bán yếu:</b> cả hai đều dưới 50%. <b>Đang thử:</b> ra mắt chưa đủ @ProductHealthService.TrialDays ngày.</li>
+                <li><b>Tăng, giảm:</b> chỉ ghi khi các tuần đi cùng một hướng đủ rõ (tin cậy 90%). Một tuần có đơn lớn bất thường không làm đổi kết quả.</li>
+            </ul>
+        </details>
+    </section>
+}
+@if (r is not null)
+{
+    <div class="sech"><h2>Độ phủ sản phẩm mới</h2><span>Sản phẩm đã có mặt ở bao nhiêu điểm bán, chỗ nào còn trống</span></div>
+    <section class="card-b cov-sum">
+        <p class="cov-say"><b>@r.ProductName</b> đã có mặt ở <b>@IndexModel.Pct(r.Total.Percent)</b> điểm bán@(Model.AllBranches ? "" : $" (toàn phòng {IndexModel.Pct(r.Department.Percent)})").</p>
+        <div class="cov-tiles">
+            <div><b class="num">@r.Total.Bought.ToString("N0") / @r.Total.ActiveOutlets.ToString("N0")</b><small>điểm đã mua</small></div>
+            <div><b class="num">@r.PacksSinceLaunch.ToString("N0")</b><small>bao đã bán từ @r.LaunchDate.ToString("dd/MM")</small></div>
+            <div><b class="num">@r.RepeatOutlets.ToString("N0")</b><small>điểm đã mua lại lần hai</small></div>
+            <div><b class="num">@(r.DaysLeftAsNew is { } left ? left.ToString() : "0")</b><small>ngày còn là sản phẩm mới</small></div>
+        </div>
+    </section>
+    @if (Model.Adoption is { Curve.Count: > 1 } ad)
+    {
+        var span = Math.Max(90, ad.DaysSinceLaunch);
+        var top = Math.Max(0.1, Math.Min(1, Math.Ceiling(Math.Max(ad.Coverage, ad.Coverage90 ?? 0) * 10 + 0.5) / 10));
+        string Pt(double day, double v) => F(day * 100 / span) + "," + F(100 - v * 100 / top);
+        <section class="card-b mt-3 adp"><h2>Độ phủ lớn dần từ ngày ra mắt</h2>
+            <p class="muted">@(ad.Coverage90 is { } c90 && ad.DaysSinceLaunch < 90 ? $"Giữ đà này, đến ngày thứ 90 khoảng {IndexModel.Pct((decimal)Math.Round(c90 * 100))} điểm bán có mặt hàng. Số ước tính, chỉ để tham khảo." : ad.Insufficient ? "Chưa đủ điểm đã lấy để ước tính tiếp." : "Phần trăm điểm bán đã lấy ít nhất một lần.")@(ad.Verdict is { } vd ? $" Nhận xét: {vd.ToLower(vi)}." : "")</p>
+            <div class="adp-c" role="img" aria-label="Độ phủ sau @ad.DaysSinceLaunch ngày: @IndexModel.Pct((decimal)(ad.Coverage * 100))">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ar" d="M0,100 L@(string.Join(" L", ad.Curve.Select(p => Pt(p.Day, p.Coverage)))) L@(F(ad.DaysSinceLaunch * 100.0 / span)),100Z" /><polyline points="@string.Join(" ", ad.Curve.Select(p => Pt(p.Day, p.Coverage)))" />
+                    @if (ad.Coverage90 is { } e90 && ad.DaysSinceLaunch < 90) {<line x1="@F(ad.DaysSinceLaunch * 100.0 / span)" y1="@F(100 - ad.Coverage * 100 / top)" x2="100" y2="@F(100 - e90 * 100 / top)" />}
+                </svg>
+                <span class="adp-n" style="left:@F(ad.DaysSinceLaunch * 100.0 / span)%;bottom:@F(ad.Coverage * 100 / top)%"><b class="num">@IndexModel.Pct((decimal)(ad.Coverage * 100))</b> hôm nay</span>
+                @if (ad.Coverage90 is { } n90 && ad.DaysSinceLaunch < 60) {<span class="adp-n end" style="left:100%;bottom:@F(n90 * 100 / top)%"><b class="num">@IndexModel.Pct((decimal)Math.Round(n90 * 100))</b> ngày 90</span>}
+            </div>
+            <div class="adp-x"><span>@ad.Launch.ToString("d/M")</span><span>@ad.Launch.AddDays(span).ToString("d/M")</span></div>
+        </section>
+    }
+    <div class="split mt-3">
+        <partial name="_CoverageTable" model='("Theo phân hiệu", r.Rows, r.Department)' />
+        <section class="card-b">
+            <h2>Điểm bán nói gì khi chưa lấy</h2>
+            @{ var fbTotal = Model.Feedback.Sum(x => x.Count); }
+            @if (fbTotal == 0)
+            {
+                <p class="muted">Chưa có phản hồi nào.</p>
+            }
+            else
+            {
+                <p class="muted">@fbTotal.ToString("N0") lần chuyên viên ghi lại khi ghé điểm bán, từ @r.LaunchDate.ToString("dd/MM").</p>
+                <ul class="cov-fb">
+                    @foreach (var x in Model.Feedback)
+                    {
+                        <li><span>@IndexModel.FeedbackLabel(x.Kind)</span><span class="cov-bar"><i style="width:@x.Percent.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></i></span><b class="num">@IndexModel.Pct(x.Percent)</b><small class="muted num">@x.Count</small></li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+    <div class="mt-3"><partial name="_CoverageTable" model='("Theo chuyên viên", Model.ByRep!.Rows, r.Department)' /></div>
+}
+@if (Model.Missing is not null) {<div class="mt-3"><partial name="_NotYetBought" model="Model" /></div>}

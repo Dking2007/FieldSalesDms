@@ -1,0 +1,39 @@
+@model OutletProfile
+@{ var h = Model.Habit; var c = Model.Cycle; }
+<section class="card-b">
+    <h2>Thói quen mua <small class="muted">90 ngày</small></h2>
+    <div class="op-stats">
+        <div><small>Chu kỳ mua</small><b class="num">@(c.CycleDays is { } cd ? cd + " ngày" : "—")</b>@if (c.Regularity is { } rg) {<small>@Labels.Of(rg)</small>}</div>
+        <div><small>Đơn trung bình</small><b class="num">@(h?.AvgOrderValue is { } a ? a.ToString("N0") + "đ" : "—")</b></div>
+        <div><small>Ghé là bán được</small><b class="num">@(h?.SuccessRate90d is { } sr ? Math.Round(sr * 100) + "%" : "—")</b></div>
+    </div>
+    @if (c.CycleDays is null) {<p class="muted">Chưa đủ 3 lần mua để tính chu kỳ và ngày hẹn mua.</p>}
+    else if (c.NextExpectedSale is { } next) {<p>Hẹn mua khoảng <b>@next.ToString("dd/MM")</b>@if (c.DaysLate is { } late) {<span class="late">, trễ @late ngày</span>}</p>}
+    @if (h is null) {<p class="muted m-0">Chưa có dữ liệu thói quen, phần mềm tính sau đêm đầu tiên có phiếu đơn.</p>}
+    else
+    {
+        @if (h.ProductMix.Count > 0)
+        {
+            <h3 class="op-h3">Cơ cấu sản phẩm</h3>
+            @foreach (var m in h.ProductMix)
+            {
+                <div class="hb"><span>@m.Product</span><div class="tr"><i style="width:@(Math.Clamp(m.Pct, 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></i></div><span class="num">@Math.Round(m.Pct)%</span></div>
+            }
+        }
+        @if (h.PreferredWeekday is { } wd || h.PreferredDaypart is not null)
+        {
+            <p class="mt-2 m-0">Hay mua: <b>@(h.PreferredWeekday is { } w ? OutletProfileService.Weekday(w) : "")@(h.PreferredDaypart is { } dp ? " " + OutletProfileService.DaypartText(dp) : "")</b></p>
+        }
+        @if (h.Trend90dPct is { } tr) {<p class="m-0">Lượng lấy so với 90 ngày trước: <b class="@(tr < 0 ? "late" : "")">@(tr > 0 ? "+" : "")@Math.Round(tr)%</b></p>}
+        @if (h.Usual.Count > 0)
+        {
+            <h3 class="op-h3">Số lượng quen</h3>
+            <table class="table table-sm m-0"><tbody>@foreach (var u in h.Usual) {<tr><td>@u.Product</td><td class="text-end num"><b>@u.Qty @u.Unit</b></td></tr>}</tbody></table>
+        }
+    }
+    @if (Model.OpenSignals.Count > 0)
+    {
+        <h3 class="op-h3">Tín hiệu đang mở</h3>
+        <ul class="op-signals">@foreach (var sg in Model.OpenSignals) {<li class="@(sg.Negative ? "bad" : "ok")">@sg.Text <small class="muted">từ @sg.OpenedOn.ToString("dd/MM")</small></li>}</ul>
+    }
+</section>

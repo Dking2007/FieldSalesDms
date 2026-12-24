@@ -1,0 +1,51 @@
+@model FieldSalesDms.Web.Pages.Admin.Goods.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@{
+    var rows = Model.Rows;
+    var reps = rows.GroupBy(r => r.RepId).ToList();
+}
+<div class="tiles mb-3 goods-tiles">
+    <div class="tile"><span>Nhận trong kỳ</span><b class="num">@rows.Sum(r => r.Received).ToString("N0") bao</b></div>
+    <div class="tile"><span>Bán trong kỳ</span><b class="num">@rows.Sum(r => r.Sold).ToString("N0") bao</b></div>
+    <div class="tile"><span>Điều chỉnh</span><b class="num">@rows.Sum(r => r.Adjusted).ToString("+#,0;−#,0;0") bao</b></div>
+    <div class="tile"><span>Đang trên tay</span><b class="num">@rows.Sum(r => r.Current).ToString("N0") bao</b></div>
+</div>
+<partial name="_FlowDiagram" model="rows" />
+<div class="goods">
+    <section class="card-t">
+        <table class="table align-middle m-0">
+            <caption class="px-3 pt-3" style="caption-side:top"><b class="text-body">Từng chuyên viên, từng sản phẩm, từ @Model.From.ToString("dd/MM") tới @Model.To.ToString("dd/MM")</b></caption>
+            <thead><tr><th scope="col">Chuyên viên</th><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Tồn đầu kỳ</th><th scope="col" class="text-end">Nhận</th><th scope="col" class="text-end">Bán</th><th scope="col" class="text-end">Điều chỉnh</th><th scope="col" class="text-end">Hiện tại</th><th scope="col" class="text-end">Đủ bán</th></tr></thead>
+            <tbody>
+            @foreach (var g in reps)
+            {
+                var list = g.ToList();
+                for (var i = 0; i < list.Count; i++)
+                {
+                    var r = list[i];
+                    <tr>
+                        @if (i == 0) {<td rowspan="@list.Count"><b>@r.RepName</b><small class="muted d-block">@r.BranchName</small></td>}
+                        <td class="pc"><partial name="_ProductName" model="@((r.ProductName, i))" /></td>
+                        <td class="text-end num">@r.Opening.ToString("N0")</td>
+                        <td class="text-end num">@r.Received.ToString("N0")</td>
+                        <td class="text-end num">@r.Sold.ToString("N0")</td>
+                        <td class="text-end num">@(r.Adjusted == 0 ? "0" : r.Adjusted.ToString("+#,0;−#,0"))</td>
+                        <td class="text-end num" data-current="@r.RepId:@r.ProductId"><b class="lv @IndexModel.LevelClass(r.Level)" title="@Labels.Of(r.Level)">@r.Current.ToString("N0")</b></td>
+                        <td class="text-end num">@(r.DaysCover is { } d ? $"{d} ngày" : "—")</td>
+                    </tr>
+                }
+            }
+            @if (rows.Count == 0) {<tr><td colspan="8" class="empty">Chưa có phiếu nhận hay phiếu điều chỉnh nào trong phạm vi này.</td></tr>}
+            </tbody>
+        </table>
+        <p class="muted small px-3 py-2 m-0">Cột Bán có số khi chuyên viên lập phiếu đơn. Đủ bán tính theo bán bình quân 28 ngày.</p>
+    </section>
+    <section class="card-b feed" aria-label="Phiếu nhận mới">
+        <h2>Phiếu nhận mới</h2>
+        <div id="feed-poll" hx-get="/admin/hang-hoa?handler=Feed&after=@Model.After&phanHieu=@BranchFilter.Arg(Model.BranchId)" hx-trigger="every @(Model.RefreshSeconds)s" hx-swap="outerHTML"></div>
+        <ul id="feed-list" class="feed-list">
+            <partial name="_FeedItems" model="Model.Feed" />
+        </ul>
+        @if (Model.Feed.Count == 0) {<p class="muted m-0">Chưa có phiếu nhận nào.</p>}
+    </section>
+</div>

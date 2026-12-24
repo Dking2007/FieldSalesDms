@@ -1,0 +1,32 @@
+@page "/admin/users"
+@model FieldSalesDms.Web.Pages.Admin.Users.IndexModel
+@{ ViewData["Title"] = "Người dùng"; ViewData["Sub"] = "Văn phòng cấp tài khoản và cài máy, chuyên viên không tự đăng ký."; }
+@section Tabs {<partial name="_SettingsNav" />}
+<div id="list">
+    <div class="bar">
+        <form class="filters" method="get" hx-get="/admin/users" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-trigger="submit, input delay:300ms" hx-push-url="true">
+            <input id="q" type="search" name="q" value="@Model.Q" class="form-control" placeholder="Tìm tên, số điện thoại" aria-label="Tìm người dùng" autocomplete="off" />
+        </form>
+        <a class="btn btn-primary" href="/admin/users/new">Thêm người dùng</a>
+    </div>
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Họ tên</th><th scope="col">Vai trò</th><th scope="col">Phân hiệu</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Dùng lần cuối</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach (var u in Model.Rows.Items)
+            {
+                <tr>
+                    <td><div class="who-av"><partial name="_Avatar" model="@((u.FullName, u.Status == AccountStatus.Active ? null : "mute"))" /><div><a href="/admin/users/@u.Id"><b>@u.FullName</b></a><small class="muted d-block num">@PhoneNumber.Format(u.Phone)</small></div></div></td>
+                    <td>@AppRoles.Display(u.Role)</td>
+                    <td>@(u.Branches == "" ? "Chưa có" : u.Branches)</td>
+                    <td><span class="tag @(u.Status switch { AccountStatus.Active => "ok", AccountStatus.PendingHandover => "info", AccountStatus.Left => "", _ => "warn" })">@Labels.Of(u.Status)</span></td>
+                    <td class="num nw">@Model.Seen(u.LastSeenAtUtc)</td>
+                    <td class="acts">@if (u.Status == AccountStatus.PendingHandover) {<a class="btn btn-sm btn-primary" href="/admin/users/@u.Id/handover" aria-label="Bàn giao máy cho @u.FullName">Bàn giao máy</a>} <a class="btn btn-sm btn-outline-primary" href="/admin/users/@u.Id" aria-label="Mở @u.FullName">Mở</a></td>
+                </tr>
+            }
+            @if (Model.Rows.Total == 0) {<tr><td colspan="6" class="empty">Không có ai khớp. Thử tìm bằng số điện thoại.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "tài khoản")' />
+</div>

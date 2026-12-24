@@ -1,0 +1,96 @@
+@page "/field/ke-hoach"
+@model FieldSalesDms.Web.Pages.Field.Plan.IndexModel
+@{
+    ViewData["Title"] = $"Kế hoạch tuần {WeekMath.IsoWeek(Model.Week)}";
+    ViewData["Kicker"] = WeekMath.RangeLabel(Model.Week);
+    var plan = Model.Plan;
+    var week = Model.Week.ToString("yyyy-MM-dd");
+}
+@if (Model.Done is { } done)
+{
+    <div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>
+}
+<nav class="f-switch" aria-label="Chọn tuần">
+    <a href="/field/ke-hoach?tuan=@Model.ThisWeek.ToString("yyyy-MM-dd")" aria-current="@(Model.Week == Model.ThisWeek ? "page" : null)">Tuần này</a>
+    <a href="/field/ke-hoach?tuan=@Model.ThisWeek.AddDays(7).ToString("yyyy-MM-dd")" aria-current="@(Model.Week != Model.ThisWeek ? "page" : null)">Tuần sau</a>
+</nav>
+<p class="f-plan-st">
+    <span class="tag @(plan?.Status == PlanStatus.Submitted ? (plan.IsLate ? "warn" : "ok") : "")">@Model.StatusLabel</span>
+    @if (plan is { RevisionNo: > 0 }) { <span class="tag info">Đã sửa sau khi trình</span> }
+</p>
+
+<ul class="f-week" aria-label="Các ngày trong tuần">
+    @foreach (var d in Model.Days)
+    {
+        var editable = PlanService.IsEditable(d.Date, Model.Today);
+        var cur = d.Current;
+        var cls = cur.DayType switch { PlanDayType.Restock => "rc", PlanDayType.Off => "off", _ => cur.Communes.Count == 0 ? "empty" : "" };
+        var body = cur.DayType == PlanDayType.Field && cur.Communes.Count == 0 ? (editable ? "+ Chọn xã" : "Chưa chọn xã") : cur.Label;
+        <li class="f-day @cls @(editable ? "" : "past") @(d.Changed ? "chg" : "")">
+            @if (editable)
+            {
+                <a href="/field/ke-hoach/ngay?d=@d.Date.ToString("yyyy-MM-dd")">
+                    <small>@WeekMath.DayLabel(d.Date)</small>
+                    <b>@body</b>
+                    @if (cur.Outlets.Count > 0) { <span>@cur.Outlets.Count điểm bán</span> }
+                    @if (d.Changed) { <em>đã đổi</em> }
+                </a>
+            }
+            else
+            {
+                <div aria-disabled="true">
+                    <small>@WeekMath.DayLabel(d.Date)</small>
+                    <b>@body</b>
+                    @if (cur.Outlets.Count > 0) { <span>@cur.Outlets.Count điểm bán</span> }
+                    @if (d.Changed) { <em>đã đổi</em> }
+                </div>
+            }
+        </li>
+    }
+</ul>
+<p class="f-note">Chạm một ngày để chọn xã/phường, hoặc đánh dấu Nhận hàng / Nghỉ. Hôm nay và các ngày đã qua không sửa được.</p>
+
+@if (Model.SuggestedCount > 0)
+{
+    <h2 class="f-lb f-sect"><span>Nên ghé @(Model.Week == Model.ThisWeek ? "tuần này" : "tuần sau")</span><span>@Model.SuggestedCount điểm</span></h2>
+    <ul class="f-list f-plan-sug">
+        @foreach (var o in Model.Suggested)
+        {
+            <li><a class="f-row" href="/field/diem-ban/@o.OutletId"><span class="f-list-t"><b>@o.Name</b><small>@o.Commune · @o.Action</small></span><partial name="/Pages/Admin/Outlets/_Stage.cshtml" model="o.Stage" /></a></li>
+        }
+    </ul>
+    @if (Model.SuggestedCount > Model.Suggested.Count) { <p class="f-note">Mở từng ngày để thêm điểm vào kế hoạch, mỗi xã có đủ danh sách nên ghé.</p> }
+}
+
+@if (Model.CanCopy)
+{
+    <form method="post" action="/field/ke-hoach?handler=Copy&tuan=@week">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-outline-primary f-big w-100">Chép tuần trước</button>
+    </form>
+}
+
+<div class="f-foot">
+    @if (Model.CanSubmit)
+    {
+        <form method="post" action="/field/ke-hoach?handler=Submit&tuan=@week" class="f-submit">
+            @Html.AntiForgeryToken()
+            @if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+            <button class="btn btn-primary f-big w-100">Trình kế hoạch</button>
+        </form>
+    }
+    else
+    {
+        <div class="f-sum">
+            @if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+            @if (plan?.SubmittedAtUtc is { } at)
+            {
+                <span>Đã trình lúc @Model.When(at). @(Model.AnyEditable ? "Các ngày chưa tới vẫn sửa được." : "")</span>
+            }
+            else
+            {
+                <span>Tuần này đã qua, không trình được nữa.</span>
+            }
+        </div>
+    }
+</div>

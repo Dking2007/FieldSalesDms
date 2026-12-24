@@ -1,0 +1,11 @@
+# 03:30 giờ Việt Nam mỗi đêm, sau job kiểm chuỗi băm nhật ký 03:15 (lifecycle.md §6). Máy tắt lúc đó thì chạy bù khi bật.
+[Unit]
+Description=FieldSalesDms - lịch sao lưu hằng đêm
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

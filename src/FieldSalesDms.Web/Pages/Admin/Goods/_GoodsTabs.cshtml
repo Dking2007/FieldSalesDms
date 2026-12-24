@@ -1,0 +1,14 @@
+@model (string Current, bool CanTrace)
+@* Các tab của mục Hàng hóa: Chuỗi hàng (mở đầu) · Truy xuất hàng · Hàng trên tay · Luồng hàng (navigation.md mục 2) *@
+@{
+    (string Key, string Title, string Href)[] tabs =
+    [
+        ("chuoi-hang", "Chuỗi hàng", "/admin/hang-hoa/chuoi-hang"),
+        .. Model.CanTrace ? new[] { ("truy-xuat", "Truy xuất hàng", "/admin/hang-hoa/truy-xuat") } : [],
+        ("tren-tay", "Hàng trên tay", "/admin/hang-hoa?tab=tren-tay"),
+        ("luong-hang", "Luồng hàng", "/admin/hang-hoa?tab=luong-hang"),
+    ];
+}
+<nav class="subnav" aria-label="Các tab của trang">
+    @foreach (var (key, title, href) in tabs) {<a href="@href" aria-current="@(Model.Current == key ? "page" : null)">@title</a>}
+</nav>

@@ -1,0 +1,30 @@
+@model (SessionDirective? D, FieldSalesDms.Web.Pages.Admin.Sessions.PrepareModel Page)
+@{
+    var d = Model.D;
+    var key = d?.Id.ToString() ?? "new";
+}
+<div class="ses-dfields">
+    <label class="visually-hidden" for="t-@key">Nội dung</label>
+    <input id="t-@key" name="text" class="form-control ses-dtext" maxlength="200" required value="@d?.Text" placeholder="Ví dụ: Giữ điểm sắp mất, làm trước ở Ninh Bình" />
+    <label class="visually-hidden" for="o-@key">Người lo</label>
+    <select id="o-@key" name="ownerRole" class="form-select" required>
+        <option value="">Người lo</option>
+        @foreach (var r in MonthSessionService.OwnerRoles) {<option value="@r" selected="@(d?.OwnerRole == r)">@AppRoles.Display(r)</option>}
+    </select>
+    <label class="visually-hidden" for="b-@key">Phân hiệu</label>
+    <select id="b-@key" name="ownerBranchId" class="form-select">
+        <option value="">Toàn phòng</option>
+        @foreach (var b in Model.Page.Branches) {<option value="@b.Id" selected="@(d?.OwnerBranchId == b.Id)">@b.Name</option>}
+    </select>
+    <label class="visually-hidden" for="m-@key">Cách đo</label>
+    <select id="m-@key" name="metric" class="form-select" required>
+        @foreach (var (v, l) in Model.Page.MetricChoices) {<option value="@v" selected="@(d?.Metric == v)">@l</option>}
+    </select>
+    <label class="visually-hidden" for="v-@key">Mức hướng tới</label>
+    <input id="v-@key" name="targetValue" type="number" step="any" min="0" class="form-control" value="@d?.TargetValue?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" placeholder="Mức hướng tới" />
+    @if (d is not null && DirectiveMetrics.Parse(d.Metric)?.Kind == DirectiveMetric.Manual)
+    {
+        <label class="visually-hidden" for="a-@key">Kết quả</label>
+        <input id="a-@key" name="actualValue" type="number" step="any" min="0" class="form-control" value="@d.ActualValue?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" placeholder="Kết quả" />
+    }
+</div>

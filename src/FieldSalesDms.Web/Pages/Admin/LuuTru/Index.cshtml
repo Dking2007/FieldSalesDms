@@ -1,0 +1,137 @@
+@page "/admin/luu-tru"
+@model FieldSalesDms.Web.Pages.Admin.LuuTru.IndexModel
+@{
+    var v = Model.View;
+    ViewData["Title"] = $"Lưu trữ: {Model.Key.Label}";
+    ViewData["Sub"] = v.IsClosed ? "Đã chốt sổ — số liệu cố định theo ảnh chụp lúc chốt." : v.HasClosedPart ? "Một phần kỳ đã chốt sổ và giữ nguyên số lúc chốt, phần còn lại tính từ phiếu hiện tại." : "Chưa chốt sổ, số liệu còn thay đổi theo phiếu.";
+    string Link(string ky) => $"?ky={ky}" + "&phanHieu=" + BranchFilter.Arg(Model.BranchId);
+    var key = Model.Key;
+    string RepLink(Guid id) => Link(key.ToString()) + $"&nguoi={id}&p={v.Page}" + (string.IsNullOrEmpty(Model.Search) ? "" : "&q=" + Uri.EscapeDataString(Model.Search));
+    string ZipLink() => $"?handler=Zip&ky={key}" + "&phanHieu=" + BranchFilter.Arg(Model.BranchId);
+}
+@section Tools {
+    @if (key.Level == PeriodLevel.Month)
+    {
+        var (from, to) = key.Range;
+        <form method="get" class="d-flex gap-2">
+            @if (Model.BranchId is { } bb) {<input type="hidden" name="phanHieu" value="@bb" />}
+            <label class="visually-hidden" for="ar-day">Chọn ngày hoặc tuần</label>
+            <input id="ar-day" type="date" name="ky" class="form-control" min="@from.ToString("yyyy-MM-dd")" max="@to.ToString("yyyy-MM-dd")" />
+            <button class="btn btn-outline-primary">Xem ngày</button>
+        </form>
+    }
+    @if (key.Level == PeriodLevel.Day)
+    {
+        var w = System.Globalization.ISOWeek.GetWeekOfYear(key.Day!.Value.ToDateTime(TimeOnly.MinValue));
+        var wy = System.Globalization.ISOWeek.GetYear(key.Day!.Value.ToDateTime(TimeOnly.MinValue));
+        <a class="btn btn-outline-primary" href="@Link($"{wy}-W{w:00}")">Cả tuần</a>
+    }
+    @if (Model.CanZip) {<a class="btn btn-primary" href="@ZipLink()"><partial name="_Icon" model="@("dl")" /> Tải gói zip</a>}
+}
+<div class="ar-w">
+    <aside>
+        <section class="card-b archive-tree" aria-label="Chọn kỳ">
+            <h2>Chọn kỳ</h2>
+            @foreach (var y in Model.Tree)
+            {
+                <details open="@(y.IsExpanded || key.Year.ToString() == y.Key)">
+                    <summary><a href="@Link(y.Key)" class="@(key.ToString() == y.Key ? "on" : "")">@y.Label</a> @if (y.IsClosed) {<partial name="_Icon" model="@("lock")" />}</summary>
+                    @foreach (var q in y.Children)
+                    {
+                        <details open="@(q.IsExpanded || key.ToString() == q.Key || key.Level == PeriodLevel.Month && key.Year.ToString() == y.Key && $"{key.Year}-Q{key.Quarter}" == q.Key)">
+                            <summary><a href="@Link(q.Key)" class="@(key.ToString() == q.Key ? "on" : "")">@q.Label</a> @if (q.IsClosed) {<partial name="_Icon" model="@("lock")" />}</summary>
+                            <ul class="list-unstyled m-0">
+                                @foreach (var m in q.Children)
+                                {
+                                    <li><a href="@Link(m.Key)" class="@(key.ToString() == m.Key ? "on" : "")">@m.Label @if (m.IsClosed) {<partial name="_Icon" model="@("lock")" />}
+                                        <small class="muted num">@m.Quantity.ToString("N0") bao</small></a></li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </details>
+            }
+        </section>
+    </aside>
+    <div>
+        <div class="stats mb-3" aria-label="Số kỳ">
+            <div class="stat"><span>Chuyên viên</span><b class="num">@v.Reps</b></div>
+            <div class="stat"><span>Phiếu đơn</span><b class="num">@v.Visits.ToString("N0")</b></div>
+            <div class="stat"><span>Sản lượng (bao)</span><b class="num">@v.Quantity.ToString("N0")</b></div>
+            <div class="stat"><span>Doanh thu (đồng)</span><b class="num">@v.Revenue.ToString("N0")</b></div>
+            <div class="stat"><span>Điểm bán mới</span><b class="num">@v.NewOutlets.ToString("N0")</b></div>
+        </div>
+        <form method="get" class="bar">
+            <input type="hidden" name="ky" value="@key" />
+            <label class="visually-hidden" for="ar-q">Tìm chuyên viên</label>
+            <input id="ar-q" name="q" value="@Model.Search" class="form-control w-auto" placeholder="Tìm chuyên viên" />
+            @if (Model.Branches.Count > 1)
+            {
+                <label class="visually-hidden" for="ar-branch">Phân hiệu</label>
+                <select id="ar-branch" name="phanHieu" class="form-select w-auto">
+                    <option value="">Tất cả phân hiệu</option>
+                    @foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option>}
+                </select>
+            }
+            <button class="btn btn-outline-primary">Xem</button>
+        </form>
+        <div class="row g-3">
+            <div class="@(Model.Contribution is null ? "col-12" : "col-xxl-7")">
+                <section class="card-b">
+                    @if (v.Rows.Count == 0) {<p class="muted m-3">Không có chuyên viên nào có số liệu trong kỳ này.</p>}
+                    else
+                    {
+                        <div class="table-responsive"><table class="table align-middle m-0 st-table">
+                            <thead><tr><th scope="col">Chuyên viên</th><th scope="col" class="num">Ngày làm</th><th scope="col" class="num">Phiếu đơn</th><th scope="col" class="num">Sản lượng</th><th scope="col" class="num">Doanh thu</th><th scope="col" class="num">Điểm mới</th>
+                                @if (v.ShowGrade) {<th scope="col">Xếp loại</th>}</tr></thead>
+                            <tbody>
+                                @foreach (var r in v.Rows)
+                                {
+                                    <tr class="@(r.RepId == Model.RepId ? "table-active" : "")">
+                                        <td><a href="@RepLink(r.RepId)">@r.Name</a><small class="d-block muted">@r.BranchName</small></td>
+                                        <td class="num">@r.DaysWorked</td><td class="num">@r.Visits.ToString("N0")</td><td class="num">@r.Quantity.ToString("N0")</td>
+                                        <td class="num">@r.Revenue.ToString("N0")</td><td class="num">@r.NewOutlets</td>
+                                        @if (v.ShowGrade) {<td>@if (r.Grade is { } g) {<span class="tag @(g == "A" ? "ok" : g == "B" ? "info" : g == "C" ? "warn" : "bad")">@g</span>} else {<text>–</text>}</td>}
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                    }
+                </section>
+                <partial name="_Pager" model='(v.Page, v.Pages, v.TotalRows, "chuyên viên")' />
+            </div>
+            @if (Model.Contribution is { } c)
+            {
+                <div class="col-xxl-5"><partial name="_Contribution" model="c" /></div>
+            }
+        </div>
+        @if (Model.CanSeeVault)
+        {
+            <section class="card-b p-3 mt-3" aria-label="Kho gói lưu trữ có khóa">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                    <h2 class="h6 m-0"><partial name="_Icon" model="@("lock")" /> Kho gói lưu trữ có khóa <small class="muted">mã hóa AES-256 · mật khẩu do Bộ phận tổng hợp giữ</small></h2>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (Model.CanSealThis) {<a class="btn btn-sm btn-primary" href="/admin/luu-tru/kho?ky=@key@(Model.BranchId is int sb ? $"&phanHieu={sb}" : "")"><partial name="_Icon" model="@("lock")" /> Niêm phong kỳ này</a>}
+                        <a class="btn btn-sm btn-outline-primary" href="/admin/luu-tru/kho?ky=@key">Mở kho (@Model.PackageCount gói)</a>
+                    </div>
+                </div>
+                @if (Model.PeriodPackages.Count == 0) {<p class="muted small m-0 mt-1">@key.Label chưa có gói niêm phong.</p>}
+                else
+                {
+                    <ul class="list-unstyled small m-0 mt-1">
+                        @foreach (var p in Model.PeriodPackages)
+                        {
+                            <li><b>@p.Name</b> · @p.Scope · <span class="num">@p.ShortHash</span>
+                                @switch (p.State)
+                                {
+                                    case FieldSalesDms.Web.Services.Archive.ArchivePackageState.Changed: <span class="tag bad">Bị thay đổi</span> break;
+                                    case FieldSalesDms.Web.Services.Archive.ArchivePackageState.Superseded: <span class="tag warn">Đã mở sổ sau khi niêm phong</span> break;
+                                    default: <span class="tag ok">Nguyên vẹn</span> break;
+                                }</li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    </div>
+</div>

@@ -1,0 +1,227 @@
+@page "/admin/doi-ngu/{repId:guid}/{tab?}"
+@model FieldSalesDms.Web.Pages.Admin.Team.RepModel
+@using System.Text.Json
+@using FieldSalesDms.Web.Pages.Admin.Team
+@inject IClock Clock
+@{
+    var r = Model.Rep;
+    ViewData["Title"] = r.Name;
+    ViewData["Sub"] = $"{(r.Branch.Length > 0 ? r.Branch : "Chưa có phân hiệu")}{(r.Area is null ? "" : ", " + (r.Area.StartsWith("Khu vực", StringComparison.OrdinalIgnoreCase) ? r.Area : "khu vực " + r.Area))}. {PhoneNumber.Format(r.Phone)}" + (r.StartDate is { } sd ? $". Vào làm {sd:dd/MM/yyyy}" : "");
+    var tab = Model.Tab ?? "";
+    var k = Model.Kpi;
+    var colors = new Dictionary<string, string> { ["A"] = "#15803D", ["B"] = "#2A55BD", ["C"] = "#B45309", ["D"] = "#B91C1C" };
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string Hm(DateTime? utc) => utc is { } u ? Clock.ToLocal(u).ToString("HH:mm") : "–";
+    var needChart = k is not null;
+    var needMap = tab == "hanh-trinh";
+}
+@section Scripts {
+    @if (needChart)
+    {
+        <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+        <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+        <script src="~/js/charts.js" asp-append-version="true"></script>
+    }
+    @if (needMap)
+    {
+        <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+        <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+        <script src="~/js/map-kit.js" asp-append-version="true"></script>
+        <script src="~/js/journey.js" asp-append-version="true"></script>
+    }
+}
+<section class="card-b rep-head mb-3">
+    <div class="rep-score">
+        @if (k is not null)
+        {
+            <div class="rep-kpis">
+                <span>Điểm KPI tháng <b class="big num">@KpiLabels.Number(k.Total, "0.##")</b></span>
+                @if (k.Grade is { } g) {<span class="grade-b" style="--c:@colors[g]">@g</span>}
+                <span class="tag @(k.IsFinal ? "ok" : "")">@(k.IsFinal ? "Đã chốt" : $"Tạm tính đến hết ngày {k.AsOf:dd/MM}")</span>
+                <span>@(k.Rank is { } rk ? $"Xếp hạng {rk}" : k.IsNewRep ? "Mới vào, chưa xếp hạng" : "")</span>
+            </div>
+        }
+        else if (r.CanScores) {<p class="muted m-0">Tháng @Model.Month.Month/@Model.Month.Year chưa có điểm. Điểm tạm tính có sau đêm đầu tiên có phiếu đơn.</p>}
+        <form method="get" class="d-flex gap-2 align-items-center mt-2">
+            <label for="thang" class="muted small">Tháng</label>
+            <input type="month" id="thang" name="thang" class="form-control form-control-sm" style="max-width:170px" value="@Model.Month.ToString("yyyy-MM")" />
+            <button class="btn btn-sm btn-outline-primary">Xem</button>
+        </form>
+    </div>
+    @if (k is not null)
+    {
+        var radar = new { type = "radar", labels = new[] { "Kết quả", "Hoạt động", "Kỷ luật" }, datasets = new[] { new { label = "Điểm nhóm", data = new[] { k.Result, k.Activity, k.Discipline }, color = k.Grade is { } gg ? colors[gg] : "#2A55BD" } } };
+        var trend = new { type = "line", labels = Model.Trend.Select(t => $"T{t.Month}/{t.Year % 100:00}"), datasets = new[] { new { label = "Điểm tháng", data = Model.Trend.Select(t => t.Total) } } };
+        <div class="rep-chart"><canvas data-chart="@JsonSerializer.Serialize(radar)" role="img" aria-label="Điểm 3 nhóm: Kết quả @KpiLabels.Number(k.Result), Hoạt động @KpiLabels.Number(k.Activity), Kỷ luật @KpiLabels.Number(k.Discipline)"></canvas></div>
+        <div class="rep-chart"><canvas data-chart="@JsonSerializer.Serialize(trend)" role="img" aria-label="Điểm 6 tháng gần nhất"></canvas></div>
+    }
+</section>
+
+<nav class="subnav" aria-label="Các tab của hồ sơ">
+    @foreach (var (slug, title) in RepModel.Tabs)
+    {
+        if (slug is "hanh-trinh" or "dia-diem" && !r.CanTravel) { continue; }
+        <a href="@Model.TabUrl(slug)" aria-current="@(slug == tab ? "page" : null)">@title</a>
+    }
+</nav>
+
+@switch (tab)
+{
+    case "":
+        if (k is not null)
+        {
+            <section class="card-t">
+                <table class="table align-middle m-0 kpi-lines">
+                    <thead><tr><th scope="col">Tiêu chí</th><th scope="col" class="text-end">Thực tế</th><th scope="col" class="text-end">Mốc / mục tiêu</th><th scope="col" colspan="2">Điểm (100 là bằng mốc)</th></tr></thead>
+                    <tbody>
+                    @foreach (var grp in k.Lines.GroupBy(l => l.Group))
+                    {
+                        <tr class="grp"><th scope="row" colspan="5">@KpiLabels.Group(grp.Key) <span class="muted">@(grp.Key switch { KpiGroup.Result => k.Result, KpiGroup.Activity => k.Activity, _ => k.Discipline } is { } gs ? KpiLabels.Number(gs, "0.##") + " điểm" : "")</span></th></tr>
+                        @foreach (var l in grp)
+                        {
+                            <tr class="@(l.IsActive ? "" : "muted")">
+                                <td>@l.Name</td>
+                                <td class="text-end num">@KpiLabels.Number(l.Actual)</td>
+                                <td class="text-end num">@KpiLabels.Number(l.Target)<small class="muted d-block">@(l.Target is null ? "" : KpiLabels.TargetSource(l.TargetSource))</small></td>
+                                <td class="text-end"><span class="hcell @KpiLabels.Heat(l.Score) score-c">@KpiLabels.Number(l.Score, "0.##")</span></td>
+                                <td class="muted small">@if (l.Score is { } sc && l.IsActive) {<i class="kl-b @KpiLabels.Heat(sc)" aria-hidden="true"><b style="width:@((Math.Min(sc, 120) / 1.2m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></b></i>} else {@(l.Score is null ? KpiLabels.Missing(l.MissingReason) : "Đang tắt")}</td>
+                            </tr>
+                        }
+                    }
+                    </tbody>
+                </table>
+            </section>
+            <p class="muted small mt-2">Mỗi tiêu chí tính 100 điểm khi bằng mốc hoặc mục tiêu, tối đa 120 điểm. Mốc doanh thu, sản lượng do phần mềm tự tính, chỉ để thấy xu hướng.</p>
+        }
+        else if (Model.Calendar is { } cal)
+        {
+            <div class="tiles">
+                <div class="tile"><span>Phiếu đơn</span><b class="big num">@cal.Sum(c => c.VisitCount).ToString("N0", vi)</b><span>@cal.Sum(c => c.SoldVisits).ToString("N0", vi) phiếu có bán</span></div>
+                <div class="tile"><span>Đã bán</span><b class="big num">@cal.Sum(c => c.SoldQuantity).ToString("N0", vi) bao</b></div>
+                <div class="tile"><span>Doanh thu</span><b class="big num">@cal.Sum(c => c.Revenue).ToString("N0", vi) đ</b></div>
+                <div class="tile"><span>Ngày chưa chốt</span><b class="big num">@cal.Count(c => c.IsNotClosed)</b></div>
+            </div>
+        }
+        break;
+    case "hanh-trinh":
+        var j = Model.Journey!;
+        var calDays = Model.Calendar!;
+        <div class="rep-day">
+            <section class="card-b">
+                <h2>Tháng @Model.Month.Month/@Model.Month.Year</h2>
+                <div class="cal" role="grid" aria-label="Lịch tháng">
+                    @foreach (var h in new[] { "T2", "T3", "T4", "T5", "T6", "T7", "CN" }) {<i class="h">@h</i>}
+                    @for (var pad = 0; pad < ((int)Model.Month.DayOfWeek + 6) % 7; pad++) {<i></i>}
+                    @foreach (var c in calDays)
+                    {
+                        var marks = new List<string>();
+                        if (c.IsOff) marks.Add("nghỉ"); if (c.IsRestock) marks.Add("nhận hàng"); if (c.IsNotClosed) marks.Add("chưa chốt"); if (c.HasFlags) marks.Add("có cờ bất thường");
+                        <a href="@Model.TabUrl("hanh-trinh", c.Date.ToString("yyyy-MM-dd"))" class="d i@(c.Intensity)@(c.Date == Model.Day ? " sel" : "")" aria-current="@(c.Date == Model.Day ? "date" : null)"
+                           title="@c.Date.ToString("dd/MM"): @c.VisitCount phiếu đơn, bán @c.SoldQuantity bao@(marks.Count > 0 ? ", " + string.Join(", ", marks) : "")">
+                            <span>@c.Date.Day</span>@if (c.VisitCount > 0) {<b>@c.VisitCount</b>}
+                            <em>@(c.IsOff ? "N" : "")@(c.IsRestock ? "H" : "")@(c.IsNotClosed ? "!" : "")@(c.HasFlags ? "⚑" : "")</em>
+                        </a>
+                    }
+                </div>
+                <p class="muted small mt-2">Số nhỏ là phiếu đơn trong ngày, màu đậm là nhiều phiếu. N: nghỉ, H: nhận hàng, !: chưa chốt, ⚑: có cờ bất thường.</p>
+                <dl class="daysum">
+                    <dt>Giờ hoạt động</dt><dd>@Hm(j.FirstAtUtc) – @Hm(j.LastAtUtc)</dd>
+                    <dt>Quãng đường ước tính</dt><dd>@((j.EstimatedMeters / 1000).ToString("0.0", vi)) km</dd>
+                    <dt>Phiếu đơn (có bán)</dt><dd>@j.Visits (@j.SoldVisits)</dd>
+                    <dt>Đúng kế hoạch</dt><dd>@(j.OnPlanPct is { } op ? op.ToString("0.#", vi) + "%" : "Không có kế hoạch xã")</dd>
+                    <dt>Bán / nhập</dt><dd>@j.SoldQuantity.ToString("N0", vi) / @j.ReceivedQuantity.ToString("N0", vi) bao</dd>
+                    <dt>Doanh thu</dt><dd>@j.Revenue.ToString("N0", vi) đ</dd>
+                    <dt>Xã theo kế hoạch</dt><dd>@(j.PlannedCommunes.Count > 0 ? string.Join(", ", j.PlannedCommunes) : "–")</dd>
+                    <dt>Xã đã đến</dt><dd>@(j.ActualCommunes.Count > 0 ? string.Join(", ", j.ActualCommunes) : "–")</dd>
+                    <dt>Còn trên tay cuối ngày</dt><dd>@(Model.OnHandEndOfDay.Count > 0 ? string.Join(", ", Model.OnHandEndOfDay.Select(x => $"{x.Product} {x.Qty.ToString("N0", vi)}")) : "Không còn hàng")</dd>
+                </dl>
+            </section>
+            <section class="card-b">
+                <div class="bar">
+                    <h2 class="m-0">@(Model.Day.DayOfWeek == DayOfWeek.Sunday ? "Chủ nhật" : "Thứ " + ((int)Model.Day.DayOfWeek + 1)) @Model.Day.ToString("dd/MM/yyyy")</h2>
+                    <div class="d-flex gap-2">
+                        <a class="btn btn-sm btn-outline-primary" href="@Model.TabUrl("hanh-trinh", Model.Day.AddDays(-1).ToString("yyyy-MM-dd"))">‹ Ngày trước</a>
+                        <a class="btn btn-sm btn-outline-primary" href="@Model.TabUrl("hanh-trinh", Model.Day.AddDays(1).ToString("yyyy-MM-dd"))">Ngày sau ›</a>
+                    </div>
+                </div>
+                <div id="jmap" class="jmap" data-url="@($"/admin/doi-ngu/{Model.RepId}?handler=Journey&ngay={Model.Day:yyyy-MM-dd}")"
+                     data-street="@Model.Tiles.StreetUrl" data-street-attr="@Model.Tiles.StreetAttribution" data-sat="@Model.Tiles.SatelliteUrl" data-sat-attr="@Model.Tiles.SatelliteAttribution">
+                    <div class="omap-off">Chưa tải được bản đồ nền. Diễn biến trong ngày vẫn xem được ở danh sách bên dưới.</div>
+                </div>
+                <div class="jplay">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-play aria-label="Phát lại"><partial name="_Icon" model="@("play")" /></button>
+                    <input type="range" min="0" max="@j.Stops.Count" value="@j.Stops.Count" data-seek aria-label="Thanh phát lại hành trình" />
+                    <span class="muted small" data-now></span>
+                </div>
+                <p class="muted small">Thứ tự các điểm đã đến, không phải đường đi thật. Quãng đường ước tính theo đường chim bay; nét đứt là khoảng trống hơn 2 giờ.</p>
+            </section>
+            <section class="card-t">
+                <table class="table table-sm align-middle m-0">
+                    <thead><tr><th scope="col">#</th><th scope="col">Giờ</th><th scope="col">Việc</th><th scope="col">Điểm bán</th><th scope="col" class="text-end">Tại điểm</th><th scope="col" class="text-end">Từ điểm trước</th><th scope="col">Cờ</th></tr></thead>
+                    <tbody>
+                    @{ var gapStarts = j.Gaps.Select(g => g.FromUtc).ToHashSet(); }
+                    @foreach (var st in j.Stops)
+                    {
+                        <tr data-seq="@st.Seq">
+                            <td class="num">@st.Seq</td><td class="num">@Hm(st.AtUtc)</td><td>@RepModel.StopText(st)</td>
+                            <td>@if (st.OutletId is { } oid) {<a href="/admin/diem-ban/@oid">@st.OutletName</a>}</td>
+                            <td class="text-end">@(st.DwellMinutes is { } dm ? dm + " phút" : "")</td>
+                            <td class="text-end">@(st.FromPrevMeters is { } fm ? (fm >= 1000 ? (fm / 1000).ToString("0.0", vi) + " km" : fm.ToString("0", vi) + " m") : "")</td>
+                            <td>@foreach (var f in VisitFlagLabels.List(st.Flags)) {<span class="tag warn">@f</span><text> </text>}</td>
+                        </tr>
+                        if (gapStarts.Contains(st.AtUtc))
+                        {
+                            var g = j.Gaps.First(x => x.FromUtc == st.AtUtc);
+                            <tr class="gap"><td></td><td colspan="6"><span class="tag warn">Khoảng trống @(g.Minutes / 60) giờ @(g.Minutes % 60) phút không có hoạt động</span></td></tr>
+                        }
+                    }
+                    @if (j.Stops.Count == 0) {<tr><td colspan="7" class="empty">Ngày này chuyên viên chưa dùng phần mềm.</td></tr>}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+        break;
+    case "dia-diem":
+        var places = Model.Places!;
+        <div class="rep-places">
+            @foreach (var kind in new[] { PlaceKind.Commune, PlaceKind.Outlet })
+            {
+                <section class="card-t">
+                    <table class="table table-sm align-middle m-0">
+                        <thead><tr><th scope="col">@(kind == PlaceKind.Commune ? "Xã, phường" : "Điểm bán")</th><th scope="col" class="text-end">Số lần đến</th><th scope="col" class="text-end">Có bán</th><th scope="col" class="text-end">Doanh thu</th><th scope="col" class="text-end">Lần cuối</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in places.Where(x => x.Kind == kind))
+                        {
+                            <tr class="rowlink" hx-get="@($"/admin/doi-ngu/{Model.RepId}?handler=Presences&kind={p.Kind}&id={p.Id}&thang={Model.Month:yyyy-MM}")" hx-target="#presences" tabindex="0">
+                                <td><b>@p.Name</b></td><td class="text-end num">@p.Visits</td><td class="text-end num">@p.Sold</td><td class="text-end num">@p.Revenue.ToString("N0", vi)</td>
+                                <td class="num">@Clock.ToLocal(p.LastAtUtc).ToString("dd/MM HH:mm")</td>
+                            </tr>
+                        }
+                        @if (!places.Any(x => x.Kind == kind)) {<tr><td colspan="5" class="empty">Tháng này chưa có phiếu đơn.</td></tr>}
+                        </tbody>
+                    </table>
+                </section>
+            }
+            <aside class="card-b" id="presences" aria-live="polite"><p class="muted m-0">Bấm một xã hoặc một điểm bán để xem từng lần có mặt trong tháng.</p></aside>
+        </div>
+        break;
+    case "hang-hoa":
+        <section class="card-t">
+            <table class="table align-middle m-0">
+                <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Đầu tháng</th><th scope="col" class="text-end">Nhận</th><th scope="col" class="text-end">Bán</th><th scope="col" class="text-end">Điều chỉnh</th><th scope="col" class="text-end">Còn</th></tr></thead>
+                <tbody>
+                @foreach (var f in Model.Flow)
+                {
+                    <tr><td>@f.ProductName</td><td class="text-end num">@f.Opening.ToString("N0", vi)</td><td class="text-end num">@f.Received.ToString("N0", vi)</td><td class="text-end num">@f.Sold.ToString("N0", vi)</td>
+                        <td class="text-end num">@f.Adjusted.ToString("N0", vi)</td><td class="text-end num"><b>@f.Current.ToString("N0", vi)</b></td></tr>
+                }
+                @if (Model.Flow.Count == 0) {<tr><td colspan="6" class="empty">Tháng này chưa nhận, chưa bán hàng nào.</td></tr>}
+                </tbody>
+            </table>
+        </section>
+        <p class="muted small mt-2">Còn = đầu tháng + nhận − bán ± điều chỉnh, tính đến hết ngày @((Model.MonthEnd < Model.Today ? Model.MonthEnd : Model.Today).ToString("dd/MM")). Đối chiếu tháng có khi bộ phận tổng hợp dùng Cuối tháng.</p>
+        break;
+    case "ho-so":
+        <section class="soon"><partial name="_Icon" model="@("file")" /><h2>Hồ sơ, chứng từ</h2><p>Có từ khi bộ phận tổng hợp dùng Kiểm tra hồ sơ.</p></section>
+        break;
+}

@@ -1,0 +1,219 @@
+@page "/admin/luu-tru/kho"
+@model FieldSalesDms.Web.Pages.Admin.LuuTru.KhoModel
+@using FieldSalesDms.Web.Services.Archive
+@inject FieldSalesDms.Web.Services.IClock Clock
+@{
+    ViewData["Title"] = "Kho gói lưu trữ có khóa";
+    ViewData["Sub"] = "Mã hóa AES-256 · mật khẩu do Bộ phận tổng hợp giữ · khóa khôi phục do Trưởng phòng cất giữ";
+    string Local(DateTime utc, string f) => Clock.ToLocal(utc).ToString(f);
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Lưu trữ", "/admin/luu-tru" + (Model.KeyText is { } k ? "?ky=" + k : "")), ((string)ViewData["Title"]!, null) }; }
+@if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+@if (Model.Notice is { } note) {<div class="alert alert-success py-2" role="status">@note</div>}
+
+@if (Model.RecoveryKeyShown is { } rk)
+{
+    <section class="card-b p-3 vault-key" aria-label="Khóa khôi phục">
+        <h2 class="h5">Khóa khôi phục của kho</h2>
+        <p class="alert alert-danger py-2" role="alert"><b>Chỉ hiện một lần.</b> In ra giấy và cất ở nơi an toàn. Quên mật khẩu và mất khóa khôi phục thì <b>không mở được gói</b>.</p>
+        <p class="vault-key-text num" translate="no">@rk</p>
+        <p class="muted small">Công ty ABC · Phòng Thị trường · tạo lúc @Local(Clock.UtcNow, "HH:mm dd/MM/yyyy")</p>
+        <div class="d-flex flex-wrap gap-2 align-items-center no-print">
+            <button type="button" class="btn btn-outline-primary" data-print><partial name="_Icon" model="@("file")" /> In khóa khôi phục</button>
+            <label class="d-flex gap-2 align-items-center"><input type="checkbox" data-key-ack /> Tôi đã in và cất khóa khôi phục</label>
+            <a class="btn btn-primary disabled" aria-disabled="true" href="/admin/luu-tru/kho" data-key-done>Xong</a>
+        </div>
+    </section>
+}
+else if (!Model.HasVault)
+{
+    <section class="card-b p-3" aria-label="Tạo kho">
+        <h2 class="h5">Chưa tạo kho gói lưu trữ có khóa</h2>
+        @if (Model.CanCreateVault)
+        {
+            <p>Tạo kho một lần. Phần mềm sinh một <b>khóa khôi phục</b> 24 ký tự để Trưởng phòng in ra giấy và cất giữ. Khóa khôi phục mở lại được mọi gói khi Bộ phận tổng hợp quên mật khẩu.</p>
+            <div class="alert alert-danger py-2" role="alert">Quên mật khẩu và mất khóa khôi phục thì không mở được gói. Máy chủ không lưu mật khẩu, không lưu khóa khôi phục.</div>
+            <form method="post" asp-page-handler="CreateVault" class="d-flex flex-wrap gap-3 align-items-center">
+                <label class="d-flex gap-2 align-items-center"><input type="checkbox" name="hieu" value="true" required /> Tôi hiểu: mất khóa khôi phục thì không lấy lại được</label>
+                <button class="btn btn-primary"><partial name="_Icon" model="@("lock")" /> Tạo kho và in khóa khôi phục</button>
+            </form>
+        }
+        else
+        {
+            <p class="muted m-0">Trưởng phòng chưa tạo kho. Khi Trưởng phòng tạo kho và cất khóa khôi phục, Bộ phận tổng hợp mới niêm phong được các kỳ đã chốt sổ.</p>
+        }
+    </section>
+}
+else
+{
+    @if (Model.Session is { } s)
+    {
+        <section class="card-b p-3 mb-3" aria-label="Gói đang mở">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <h2 class="h5 m-0"><partial name="_Icon" model="@("lock")" /> @s.Name <small class="muted">@s.Label</small></h2>
+                <form method="post" asp-page-handler="Close"><button class="btn btn-sm btn-outline-secondary">Đóng gói</button></form>
+            </div>
+            <p class="muted small mt-1">Lần mở này được ghi nhật ký. Sau 10 phút phải nhập lại mật khẩu.</p>
+            <details class="mb-2">
+                <summary>Tải gói ZIP có mật khẩu</summary>
+                <form method="post" asp-page-handler="ExportZip" class="mt-2" data-pw-form>
+                    <input type="hidden" name="id" value="@s.PackageId" />
+                    <p class="muted small mb-2">Tệp ZIP mã hóa AES-256, mở bằng 7-Zip hoặc WinRAR. Đặt mật khẩu riêng cho tệp này (ít nhất 10 ký tự) và báo cho người nhận theo đường khác. Lần tải được ghi nhật ký.</p>
+                    <div class="row g-2">
+                        <label class="col-md-5">Mật khẩu tệp ZIP<input type="password" name="matKhauZip" class="form-control" minlength="10" required autocomplete="new-password" data-pw /></label>
+                        <label class="col-md-5">Nhập lại mật khẩu<input type="password" name="nhapLai" class="form-control" minlength="10" required autocomplete="new-password" data-pw-again /></label>
+                        <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><partial name="_Icon" model="@("dl")" /> Tải</button></div>
+                    </div>
+                    <div class="pw-meter mt-1" aria-hidden="true"><i data-pw-bar></i></div><div class="small muted" data-pw-label>Độ mạnh: chưa nhập</div>
+                </form>
+            </details>
+            @if (!s.AllOk) {<p class="tag bad">Có tệp không khớp mã kiểm trong danh sách</p>}
+            <div class="table-responsive"><table class="table align-middle m-0 st-table">
+                <thead><tr><th scope="col">Tệp</th><th scope="col" class="num">Dung lượng</th><th scope="col">Mã kiểm</th><th scope="col"></th></tr></thead>
+                <tbody>
+                    @foreach (var f in s.Files)
+                    {
+                        <tr class="@(f.Name == Model.FileName ? "table-active" : "")">
+                            <td class="text-break">@f.Name</td>
+                            <td class="num">@KhoModel.Size(f.Bytes)</td>
+                            <td>@if (f.Ok) {<span class="tag ok">Khớp mã kiểm</span>} else {<span class="tag bad">Không khớp</span>}</td>
+                            <td>@if (f.IsSheet || f.IsImage) {<a class="btn btn-sm btn-outline-primary" href="?goi=@s.PackageId&tep=@Uri.EscapeDataString(f.Name)#xem">Xem</a>}</td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+            @if (Model.Sheet is { } rows)
+            {
+                <h3 class="h6 mt-3" id="xem">@Model.FileName</h3>
+                @if (rows.Count == 0) {<p class="muted">Trang tính trống.</p>}
+                else
+                {
+                    <div class="table-responsive vault-sheet"><table class="table table-sm m-0">
+                        <thead><tr>@foreach (var h in rows[0]) {<th scope="col">@h</th>}</tr></thead>
+                        <tbody>@foreach (var r in rows.Skip(1)) {<tr>@foreach (var c in r) {<td>@c</td>}</tr>}</tbody>
+                    </table></div>
+                    @if (Model.SheetTruncated) {<p class="muted small">Chỉ hiện @KhoModel.PreviewRows dòng đầu của trang tính đầu tiên.</p>}
+                }
+            }
+            @if (Model.ImageUrl is { } img)
+            {
+                <h3 class="h6 mt-3" id="xem">@Model.FileName</h3>
+                <img src="@img" alt="@Model.FileName" class="vault-img" />
+            }
+        </section>
+    }
+    else if (Model.SessionExpired)
+    {
+        <div class="alert alert-secondary py-2" role="status">Phiên xem gói đã hết hoặc chưa mở. Bấm "Mở" và nhập mật khẩu để xem lại.</div>
+    }
+
+    <section class="card-b p-3" aria-label="Kho gói lưu trữ có khóa">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
+            <h2 class="h5 m-0">Kho gói lưu trữ có khóa</h2>
+            @if (Model.CanSeal)
+            {
+                if (Model.Sealable.Count > 0) {<button type="button" class="btn btn-primary" data-vault-dlg="seal-dlg"><partial name="_Icon" model="@("lock")" /> Niêm phong kỳ này</button>}
+                else {<span class="muted small">Chưa có kỳ nào đã chốt sổ để niêm phong.</span>}
+            }
+        </div>
+        @if (Model.Packages.Count == 0) {<p class="muted m-0">Chưa có gói nào được niêm phong.</p>}
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle m-0 st-table">
+                <thead><tr><th scope="col">Gói</th><th scope="col">Phạm vi</th><th scope="col" class="num">Dung lượng</th><th scope="col">Mã kiểm</th><th scope="col">Niêm phong</th><th scope="col"></th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model.Packages)
+                    {
+                        <tr class="@(p.Key.ToString() == Model.KeyText ? "table-active" : "")">
+                            <td><b><partial name="_Icon" model="@("lock")" /> @p.Name</b><small class="muted d-block">@p.Key.Label</small></td>
+                            <td>@p.Scope</td>
+                            <td class="num">@KhoModel.Size(p.SizeBytes)</td>
+                            <td><span class="num" title="SHA-256 @p.CipherSha256" translate="no">@p.ShortHash</span>
+                                @switch (p.State)
+                                {
+                                    case ArchivePackageState.Changed: <span class="tag bad">Bị thay đổi</span> break;
+                                    case ArchivePackageState.Superseded: <span class="tag warn">Đã mở sổ sau khi niêm phong</span> break;
+                                    default: <span class="tag ok">Nguyên vẹn</span> break;
+                                }
+                            </td>
+                            <td>@Local(p.SealedAtUtc, "dd/MM/yyyy") · @p.SealedBy
+                                @if (p.LockedUntilUtc is { } lu) {<small class="tag warn d-block mt-1">Tạm khóa đến @Local(lu, "HH:mm")</small>}</td>
+                            <td class="text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-vault-dlg="open-dlg" data-id="@p.Id" data-name="@p.Name">Mở</button>
+                                @if (Model.CanSeal) {<button type="button" class="btn btn-sm btn-outline-secondary" data-vault-dlg="pw-dlg" data-id="@p.Id" data-name="@p.Name">Đổi mật khẩu</button>}
+                                @if (Model.CanRecover) {<button type="button" class="btn btn-sm btn-outline-secondary" data-vault-dlg="rec-dlg" data-id="@p.Id" data-name="@p.Name">Quên mật khẩu</button>}
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+        <p class="muted small mt-2 mb-0">Mọi lần mở, tải, đổi mật khẩu đều ghi nhật ký · sai 5 lần khóa 15 phút · khóa khôi phục do Trưởng phòng cất giữ · mã kiểm được kiểm lại mỗi đêm</p>
+    </section>
+
+    @if (Model.CanSeal && Model.Sealable.Count > 0)
+    {
+        <dialog class="dlg" id="seal-dlg" aria-labelledby="seal-title">
+            <form method="post" asp-page-handler="Seal" data-pw-form>
+                <h2 id="seal-title">Niêm phong kỳ này</h2>
+                <p class="muted">Gói gồm: Excel tổng hợp, báo cáo mẫu giấy có dấu, đối chiếu tháng, danh sách ảnh check-in, nhật ký sửa đổi của kỳ.</p>
+                <label class="d-block">Kỳ đã chốt sổ
+                    <select name="kySeal" class="form-select">
+                        @foreach (var k in Model.Sealable) {<option value="@k" selected="@(k.ToString() == Model.KeyText)">@k.Label</option>}
+                    </select></label>
+                <label class="d-block mt-2">Phạm vi
+                    <select name="phanHieuSeal" class="form-select">
+                        <option value="">Toàn phòng</option>
+                        @foreach (var b in Model.Branches) {<option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option>}
+                    </select></label>
+                <label class="d-block mt-2">Mật khẩu (ít nhất 10 ký tự)<input type="password" name="matKhau" class="form-control" minlength="10" required autocomplete="new-password" data-pw /></label>
+                <div class="pw-meter mt-1" aria-hidden="true"><i data-pw-bar></i></div><div class="small muted" data-pw-label>Độ mạnh: chưa nhập</div>
+                <label class="d-block mt-2">Nhập lại mật khẩu<input type="password" name="nhapLai" class="form-control" minlength="10" required autocomplete="new-password" data-pw-again /></label>
+                <div class="alert alert-warning py-2 mt-2 mb-0">Máy chủ không lưu mật khẩu. Quên mật khẩu và mất khóa khôi phục thì <b>không mở được gói</b>.</div>
+                <div class="f-actions mt-3"><button type="button" class="btn btn-link" data-dlg-close>Thôi</button><button class="btn btn-primary"><partial name="_Icon" model="@("lock")" /> Niêm phong</button></div>
+            </form>
+        </dialog>
+    }
+    <dialog class="dlg" id="open-dlg" aria-labelledby="open-title">
+        <form method="post" asp-page-handler="Open">
+            <h2 id="open-title">Mở gói lưu trữ <span data-dlg-name></span></h2>
+            <p class="muted">Nhập mật khẩu do Bộ phận tổng hợp đặt. Lần mở này được ghi nhật ký.</p>
+            <input type="hidden" name="id" />
+            <label class="d-block">Mật khẩu<input type="password" name="matKhau" class="form-control" required autocomplete="off" /></label>
+            <div class="f-actions mt-3"><button type="button" class="btn btn-link" data-dlg-close>Thôi</button><button class="btn btn-primary">Mở gói</button></div>
+        </form>
+    </dialog>
+    @if (Model.CanSeal)
+    {
+        <dialog class="dlg" id="pw-dlg" aria-labelledby="pw-title">
+            <form method="post" asp-page-handler="Password" data-pw-form>
+                <h2 id="pw-title">Đổi mật khẩu gói <span data-dlg-name></span></h2>
+                <p class="muted">Nhập mật khẩu cũ, rồi mật khẩu mới (ít nhất 10 ký tự). Tệp gói không bị viết lại; mật khẩu cũ hết tác dụng ngay.</p>
+                <input type="hidden" name="id" />
+                <label class="d-block">Mật khẩu cũ<input type="password" name="matKhauCu" class="form-control" required autocomplete="current-password" /></label>
+                <label class="d-block mt-2">Mật khẩu mới<input type="password" name="matKhauMoi" class="form-control" minlength="10" required autocomplete="new-password" data-pw /></label>
+                <div class="pw-meter mt-1" aria-hidden="true"><i data-pw-bar></i></div><div class="small muted" data-pw-label>Độ mạnh: chưa nhập</div>
+                <label class="d-block mt-2">Nhập lại mật khẩu mới<input type="password" name="nhapLai" class="form-control" minlength="10" required autocomplete="new-password" data-pw-again /></label>
+                <div class="f-actions mt-3"><button type="button" class="btn btn-link" data-dlg-close>Thôi</button><button class="btn btn-primary">Đổi mật khẩu</button></div>
+            </form>
+        </dialog>
+    }
+    @if (Model.CanRecover)
+    {
+        <dialog class="dlg" id="rec-dlg" aria-labelledby="rec-title">
+            <form method="post" asp-page-handler="Recover" data-pw-form>
+                <h2 id="rec-title">Đặt lại mật khẩu bằng khóa khôi phục <span data-dlg-name></span></h2>
+                <p class="muted">Dùng khi Bộ phận tổng hợp quên mật khẩu. Nhập khóa khôi phục đã in (24 ký tự, có hoặc không có gạch), rồi đặt mật khẩu mới và báo cho Bộ phận tổng hợp. Có ghi nhật ký.</p>
+                <input type="hidden" name="id" />
+                <label class="d-block">Khóa khôi phục<input name="khoa" class="form-control num" required autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" /></label>
+                <label class="d-block mt-2">Mật khẩu mới<input type="password" name="matKhauMoi" class="form-control" minlength="10" required autocomplete="new-password" data-pw /></label>
+                <div class="pw-meter mt-1" aria-hidden="true"><i data-pw-bar></i></div><div class="small muted" data-pw-label>Độ mạnh: chưa nhập</div>
+                <label class="d-block mt-2">Nhập lại mật khẩu mới<input type="password" name="nhapLai" class="form-control" minlength="10" required autocomplete="new-password" data-pw-again /></label>
+                <div class="f-actions mt-3"><button type="button" class="btn btn-link" data-dlg-close>Thôi</button><button class="btn btn-primary">Đặt mật khẩu mới</button></div>
+            </form>
+        </dialog>
+    }
+}
+@section Scripts {
+    <script src="~/js/archive-vault.js" asp-append-version="true"></script>
+}

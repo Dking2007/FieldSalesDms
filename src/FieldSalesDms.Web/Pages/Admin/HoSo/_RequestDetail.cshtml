@@ -1,0 +1,41 @@
+@model FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel.RequestView
+@inject IClock Clock
+@{ var r = Model.Row; }
+<h2>@r.Subject</h2>
+<p class="muted">@r.RepName@(r.BranchName == "" ? "" : " · " + r.BranchName) · @ComplianceText.Label(r.Issue) · gửi @Clock.ToLocal(r.CreatedAtUtc).ToString("dd/MM") · hạn @r.DueDate.ToString("dd/MM")
+    @if (r.IsOverdue) {<span class="tag bad badge-late">Quá hạn</span>}</p>
+<p><b>Yêu cầu:</b> @r.Message</p>
+@if (r.ReturnNote is { } back) {<p><b>Lần trước trả lại vì:</b> @back</p>}
+@if (r.RespondedAtUtc is { } at)
+{
+    <div class="mb-3">
+        <p class="mb-1"><b>Chuyên viên đã bổ sung</b> lúc @Clock.ToLocal(at).ToString("HH:mm dd/MM")</p>
+        @if (r.ResponseNote is { } note) {<p class="mb-1">@note</p>}
+        @if (r.ResponsePhotoId is { } pid)
+        {
+            <a class="rv-photo" href="/photos/@pid" target="_blank" rel="noopener" title="Mở ảnh cỡ lớn"><img src="/photos/@pid" alt="Ảnh chuyên viên bổ sung" loading="lazy" /></a>
+        }
+        @if (r.Kind == SupplementKind.OutletInfo) {<p class="muted small mb-0">Thông tin điểm bán sửa xong đi qua đề xuất sửa, Giám sát duyệt.</p>}
+    </div>
+}
+@if (Model.Error is { } err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+@if (Model.CanManage && r.Status == SupplementStatus.Responded)
+{
+    <form method="post" class="mb-2" asp-page-handler="Return" asp-route-id="@r.Id" hx-post="?handler=Return&id=@r.Id&tab=da-yeu-cau&loc=da-bo-sung" hx-target="#hs" hx-select="#hs" hx-swap="outerHTML">
+        <label class="form-label" for="why-@r.Id">Lý do trả lại</label>
+        <textarea id="why-@r.Id" name="lyDo" class="form-control" rows="2" maxlength="500" placeholder="Ví dụ: ảnh vẫn mờ, chưa đọc được số">@Model.Note</textarea>
+        <div class="d-flex gap-2 justify-content-end mt-2">
+            <button class="btn btn-outline-danger">Trả lại</button>
+            <button class="btn btn-primary" formaction="?handler=Close&id=@r.Id&tab=da-yeu-cau&loc=da-bo-sung" hx-post="?handler=Close&id=@r.Id&tab=da-yeu-cau&loc=da-bo-sung">Đạt, đóng yêu cầu</button>
+        </div>
+    </form>
+}
+else if (Model.CanManage && r.Status is SupplementStatus.Open or SupplementStatus.Returned)
+{
+    <form method="post" asp-page-handler="Close" asp-route-id="@r.Id" hx-post="?handler=Close&id=@r.Id&tab=da-yeu-cau" hx-target="#hs" hx-select="#hs" hx-swap="outerHTML" class="d-flex justify-content-between align-items-center gap-2">
+        <span class="muted">Đang chờ chuyên viên bổ sung.</span>
+        <button class="btn btn-outline-secondary" title="Dùng khi hồ sơ đã đủ bằng cách khác">Đóng yêu cầu</button>
+    </form>
+}
+else if (r.Status == SupplementStatus.Closed) {<p><span class="tag ok">Đã đóng</span></p>}
+else if (!Model.CanManage) {<p class="muted m-0">Việc đóng hoặc trả lại do Bộ phận tổng hợp làm.</p>}

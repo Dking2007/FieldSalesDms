@@ -1,0 +1,31 @@
+@page "/admin/catalog/communes"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.CommunesModel
+@{ ViewData["Title"] = "Địa bàn"; ViewData["Sub"] = "Tỉnh, xã phường sau sáp nhập và tên cũ, dùng khi chọn địa chỉ và khi nạp sổ cũ."; }
+@section Tabs {<partial name="_SettingsNav" />}
+<partial name="Catalog/_CatalogNav" />
+@if (Model.Errors.Count > 0)
+{
+    <div class="alert alert-warning" role="alert"><b>@Model.Errors.Count dòng chưa nạp được</b><ul class="m-0">@foreach (var e in Model.Errors.Take(20)) {<li>@e</li>}</ul></div>
+}
+<div class="bar">
+    <form method="get" class="filters" hx-get="/admin/catalog/communes" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, input delay:300ms">
+        <input type="search" name="q" value="@Model.Q" class="form-control" placeholder="Tìm xã, phường (không cần dấu)" aria-label="Tìm xã, phường" />
+        <select name="province" class="form-select" aria-label="Tỉnh">
+            <option value="">Mọi tỉnh</option>
+            @foreach (var p in Model.Provinces) {<option value="@p.Id" selected="@(p.Id == Model.Province)">@p.Name</option>}
+        </select>
+    </form>
+    @if (Model.CanEdit) {<form method="post" asp-page-handler="Reload"><button class="btn btn-outline-primary">Nạp lại danh mục địa bàn</button></form>}
+</div>
+<div id="list">
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Xã, phường</th><th scope="col">Tỉnh</th><th scope="col">Tên cũ</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows.Items) {<tr><td><b>@r.Name</b></td><td>@r.Province</td><td class="muted">@string.Join(", ", r.OldNames)</td></tr>}
+            @if (Model.Rows.Total == 0) {<tr><td colspan="3" class="empty">@(Model.Q is null && Model.Province is null ? "Chưa nạp danh mục xã, phường." : "Không có xã, phường nào khớp. Thử bỏ bớt chữ.")</td></tr>}
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "xã, phường")' />
+</div>

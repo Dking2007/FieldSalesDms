@@ -1,0 +1,6 @@
+<nav class="chips" aria-label="Các danh mục">
+    @foreach (var it in SettingsTabs.Catalog)
+    {
+        <a href="@it.Href" aria-current="@(it.IsOn(Context.Request.Path.Value ?? "") ? "page" : null)">@it.Title</a>
+    }
+</nav>

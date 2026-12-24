@@ -1,0 +1,9 @@
+@page "/admin/luu-tru/{ky}/chuyen-vien/{repId:guid}"
+@model FieldSalesDms.Web.Pages.Admin.LuuTru.ChuyenVienModel
+@{
+    var c = Model.Contribution;
+    ViewData["Title"] = $"{c.Row.Name} · {c.Key.Label}";
+    ViewData["Sub"] = "Hồ sơ đóng góp trong kỳ.";
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ($"Lưu trữ {c.Key.Label}", $"/admin/luu-tru?ky={c.Key}&nguoi={c.Row.RepId}"), ((string)ViewData["Title"]!, null) }; }
+<div style="max-width:560px"><partial name="_Contribution" model="c" /></div>

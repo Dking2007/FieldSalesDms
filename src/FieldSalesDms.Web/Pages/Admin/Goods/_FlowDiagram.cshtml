@@ -1,0 +1,99 @@
+@model IReadOnlyList<FieldSalesDms.Web.Services.FlowRow>
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@*
+    Sơ đồ luồng hàng (design/mockups.html A5): tồn đầu kỳ và hàng nhận từ nhà phân phối chảy qua từng phân hiệu rồi thành bán cho điểm bán hoặc còn trên tay.
+    Cùng các dòng FlowRow của bảng bên dưới (một nguồn số, BR-222); độ dày mỗi dải là số bao. Màu chặng hàng theo design-system.md.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string F(double x) => x.ToString("0.#", inv);
+    var branches = Model.GroupBy(r => r.BranchName).Select(g =>
+    {
+        var adj = g.Sum(r => r.Adjusted);
+        return new { Name = g.Key == "" ? "Chưa có phân hiệu" : g.Key, Opening = g.Sum(r => r.Opening), Received = g.Sum(r => r.Received), AdjIn = Math.Max(adj, 0), Sold = g.Sum(r => r.Sold), Current = g.Sum(r => r.Current), AdjOut = Math.Max(-adj, 0) };
+    }).Where(b => b.Opening + b.Received + b.AdjIn + b.Sold + b.Current + b.AdjOut > 0).OrderByDescending(b => b.Received + b.Opening).ToList();
+    // Nguồn (trái) và đích (phải): tên, màu, số của từng phân hiệu
+    var src = new List<(string Name, string Color, Func<int, int> Of)>
+    {
+        ("Tồn đầu kỳ", "#B8C2D0", i => branches[i].Opening),
+        ("Nhận từ nhà phân phối", "#0F8F7E", i => branches[i].Received),
+    };
+    if (branches.Any(b => b.AdjIn > 0)) src.Add(("Điều chỉnh thêm", "#A3AEC2", i => branches[i].AdjIn));
+    var dst = new List<(string Name, string Color, Func<int, int> Of)>
+    {
+        ("Bán cho điểm bán", "#C2410C", i => branches[i].Sold),
+        ("Còn trên tay", "#7C8BA1", i => branches[i].Current),
+    };
+    if (branches.Any(b => b.AdjOut > 0)) dst.Add(("Điều chỉnh bớt", "#A3AEC2", i => branches[i].AdjOut));
+    const double W = 960, H = 380, top = 14, bw = 14, gap = 10;
+    double[] xs = [190, W / 2 - bw / 2, W - 210];
+    var n = branches.Count;
+    double SrcTotal(int k) => Enumerable.Range(0, n).Sum(i => src[k].Of(i));
+    double DstTotal(int k) => Enumerable.Range(0, n).Sum(i => dst[k].Of(i));
+    double Mid(int i) => Math.Max(src.Sum(s => s.Of(i)), dst.Sum(d => d.Of(i)));
+    var total = Math.Max(Math.Max(Enumerable.Range(0, src.Count).Sum(SrcTotal), Enumerable.Range(0, dst.Count).Sum(DstTotal)), Enumerable.Range(0, n).Sum(Mid));
+    var maxNodes = Math.Max(n, Math.Max(src.Count, dst.Count));
+    var k = total == 0 ? 0 : (H - top * 2 - gap * (maxNodes - 1)) / total;
+    double[] Stack(IEnumerable<double> values)
+    {
+        var v = values.ToArray();
+        var free = H - top * 2 - v.Sum() * k;
+        var g = v.Length > 1 ? Math.Min(free / (v.Length - 1), 48) : 0;
+        var used = v.Sum() * k + g * (v.Length - 1);
+        var y = top + (H - top * 2 - used) / 2;
+        var r = new double[v.Length];
+        for (var i = 0; i < v.Length; i++) { r[i] = y; y += v[i] * k + g; }
+        return r;
+    }
+    var ys = Stack(Enumerable.Range(0, src.Count).Select(SrcTotal));
+    var ym = Stack(Enumerable.Range(0, n).Select(Mid));
+    var yd = Stack(Enumerable.Range(0, dst.Count).Select(DstTotal));
+    var srcOut = (double[])ys.Clone(); var midIn = (double[])ym.Clone(); var midOut = (double[])ym.Clone(); var dstIn = (double[])yd.Clone();
+    var links = new List<(string D, double Th, string Color, string Tip)>();
+    void Link(double x0, double y0, double x1, double y1, double v, string color, string tip)
+    {
+        var th = v * k; var mx = (x0 + x1) / 2;
+        links.Add(($"M{F(x0)},{F(y0 + th / 2)} C{F(mx)},{F(y0 + th / 2)} {F(mx)},{F(y1 + th / 2)} {F(x1)},{F(y1 + th / 2)}", th, color, tip + ": " + v.ToString("N0", vi) + " bao"));
+    }
+    for (var s = 0; s < src.Count; s++)
+        for (var i = 0; i < n; i++) { var v = src[s].Of(i); if (v <= 0) continue; Link(xs[0] + bw, srcOut[s], xs[1], midIn[i], v, src[s].Color, $"{src[s].Name}, {branches[i].Name}"); srcOut[s] += v * k; midIn[i] += v * k; }
+    for (var i = 0; i < n; i++)
+        for (var d = 0; d < dst.Count; d++) { var v = dst[d].Of(i); if (v <= 0) continue; Link(xs[1] + bw, midOut[i], xs[2], dstIn[d], v, dst[d].Color, $"{branches[i].Name}, {dst[d].Name.ToLowerInvariant()}"); midOut[i] += v * k; dstIn[d] += v * k; }
+    IHtmlContent Label(double x, double y, string cls, string text, bool end = false) =>
+        new HtmlString($"<text x=\"{F(x)}\" y=\"{F(y)}\" class=\"{cls}\"{(end ? " text-anchor=\"end\"" : "")}>{System.Net.WebUtility.HtmlEncode(text)}</text>");
+    var sold = branches.Sum(b => b.Sold); var through = branches.Sum(b => b.Opening + b.Received);
+}
+@if (n > 0 && total > 0)
+{
+    <section class="card-b mb-3 flowd">
+        <h2>Hàng đi qua tay chuyên viên</h2>
+        <p class="muted small">Độ dày mỗi dải là số bao. Đầu vào luôn bằng đầu ra; lệch là có chứng từ thiếu. @(through > 0 ? $"Đã bán {Math.Round(sold * 100m / through):0}% số hàng có trong kỳ." : "")</p>
+        <svg viewBox="0 -6 @F(W) @F(H + 30)" role="img" aria-label="Sơ đồ luồng hàng: @string.Join("; ", src.Select((s, i) => $"{s.Name} {SrcTotal(i):N0} bao")); @string.Join("; ", dst.Select((d, i) => $"{d.Name} {DstTotal(i):N0} bao"))">
+            <g fill="none" stroke-opacity=".28">
+                @foreach (var l in links) {<path d="@l.D" stroke="@l.Color" stroke-width="@F(Math.Max(1, l.Th))"><title>@l.Tip</title></path>}
+            </g>
+            @for (var s = 0; s < src.Count; s++)
+            {
+                var h = SrcTotal(s) * k;
+                <rect x="@F(xs[0])" y="@F(ys[s])" width="@F(bw)" height="@F(Math.Max(1, h))" rx="2" fill="@src[s].Color" />
+                @Label(xs[0] - 10, ys[s] + h / 2 - 3, "fl-n", src[s].Name, true)
+                @Label(xs[0] - 10, ys[s] + h / 2 + 15, "fl-v", SrcTotal(s).ToString("N0", vi), true)
+            }
+            @for (var i = 0; i < n; i++)
+            {
+                var h = Mid(i) * k;
+                <rect x="@F(xs[1])" y="@F(ym[i])" width="@F(bw)" height="@F(Math.Max(1, h))" rx="2" fill="#0E2148" />
+                @Label(xs[1] + bw + 8, ym[i] + h / 2 + 4, "fl-b", $"{branches[i].Name} · {Mid(i).ToString("N0", vi)}")
+            }
+            @for (var d = 0; d < dst.Count; d++)
+            {
+                var h = DstTotal(d) * k;
+                <rect x="@F(xs[2])" y="@F(yd[d])" width="@F(bw)" height="@F(Math.Max(1, h))" rx="2" fill="@dst[d].Color" />
+                @Label(xs[2] + bw + 10, yd[d] + h / 2 - 3, "fl-n", dst[d].Name)
+                @Label(xs[2] + bw + 10, yd[d] + h / 2 + 15, "fl-v", DstTotal(d).ToString("N0", vi))
+            }
+        </svg>
+    </section>
+}

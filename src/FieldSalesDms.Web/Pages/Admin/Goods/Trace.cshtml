@@ -1,0 +1,158 @@
+@page "/admin/hang-hoa/truy-xuat"
+@model FieldSalesDms.Web.Pages.Admin.Goods.TraceModel
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@{
+    ViewData["Title"] = "Truy xuất hàng";
+    var r = Model.Result;
+    var w = r.Way;
+    var place = Model.ProvinceId is { } pid ? Model.Provinces.First(p => p.Id == pid).Name : Model.Provinces.Count == 1 ? Model.Provinces[0].Name : "Toàn phòng";
+    var product = Model.ProductId is { } sp ? ", " + Model.Products.First(p => p.Id == sp).Name : "";
+    var distributor = Model.DistributorId is { } did ? Model.Distributors.First(d => d.Id == did).Name : null;
+    ViewData["Sub"] = $"{place}{product}, từ {Model.From:dd/MM/yyyy} đến {Model.To:dd/MM/yyyy}, {Model.AsOfText}. Dưới mũi tên là hàng đã đi, ở mỗi nơi là hàng còn lại.";
+    var maxArrow = Math.Max(1, Math.Max(w.CompanyShipped, Math.Max(w.RepReceived, w.RepSold)));
+    string Thick(long v) => (6 + v * 20.0 / maxArrow).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "px";
+}
+@section Tabs {<partial name="_GoodsTabs" model='("truy-xuat", true)' />}
+<p class="tr-note"><partial name="_Icon" model="@("help")" />@TraceService.Disclaimer</p>
+
+<form method="get" class="filters ch-form mb-2" aria-label="Lọc truy xuất hàng">
+    <label>Từ ngày <input type="date" name="tu" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></label>
+    <label>Đến ngày <input type="date" name="den" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></label>
+    <label>Nhà phân phối
+        <select name="npp" class="form-select"><option value="">Tất cả</option>@foreach (var d in Model.Distributors) {<option value="@d.Id" selected="@(Model.DistributorId == d.Id)">@d.Name</option>}</select>
+    </label>
+    <label>Sản phẩm
+        <select name="sp" class="form-select"><option value="">Tất cả</option>@foreach (var p in Model.Products) {<option value="@p.Id" selected="@(Model.ProductId == p.Id)">@p.Name</option>}</select>
+    </label>
+    @if (Model.ProvinceId is { } fp) {<input type="hidden" name="tinh" value="@fp" />}
+    @if (Model.RepView)
+    {
+        <input type="hidden" name="xem" value="chuyen-vien" />
+        <label>Chuyên viên
+            <select name="cv" class="form-select"><option value="">Tất cả</option>@foreach (var u in Model.Reps) {<option value="@u.Id" selected="@(Model.RepId == u.Id)">@u.Name</option>}</select>
+        </label>
+        <label>Điểm bán <input name="q" class="form-control" value="@Model.Search" placeholder="Tìm điểm bán, không cần dấu" /></label>
+    }
+    <button class="btn btn-primary">Xem</button>
+    <a class="btn btn-outline-primary" href="@Model.Query(export: true)">Xuất Excel</a>
+    @if (Model.Error is { } err) {<p class="text-danger small w-100 m-0" role="alert">@err</p>}
+</form>
+<partial name="_BranchFilter" model='new BranchChips(Model.Provinces, Model.ProvinceId, "tinh", "Tất cả tỉnh", "Chọn tỉnh")' />
+
+<section class="card-b tr-way" aria-label="Đường đi của hàng">
+    <h2>Đường đi của hàng</h2>
+    <div class="tr-path">
+        <div class="tr-node"><partial name="_Icon" model="@("building")" /><b>Công ty</b><small>FieldSales DMS</small></div>
+        <div class="tr-arrow" style="--c:#3A5BB0;--t:@Thick(w.CompanyShipped)"><span>xuất cho</span><b class="num">@TraceModel.N(w.CompanyShipped) <small>bao</small></b><u></u><small>@w.ShipmentCount phiếu xuất</small></div>
+        <div class="tr-node"><partial name="_Icon" model="@("truck")" /><b>@(distributor ?? "Nhà phân phối")</b><strong class="num">còn @TraceModel.N(w.DistributorStock)</strong>
+            <small>@(w.OtherChannel is { } oc ? oc < 0 ? $"lệch {TraceModel.N(-oc)} bao so với báo bán ra" : $"bán kênh khác {TraceModel.N(oc)}" : "chưa có báo cáo bán ra trong khoảng ngày")</small></div>
+        <div class="tr-arrow" style="--c:#0F8F7E;--t:@Thick(w.RepReceived)"><span>chuyên viên nhập</span><b class="num">@TraceModel.N(w.RepReceived) <small>bao</small></b><u></u><small>@w.ReceiptCount lần nhập</small></div>
+        <div class="tr-node"><partial name="_Icon" model="@("user")" /><b>Chuyên viên</b><strong class="num">còn @TraceModel.N(w.RepOnHand)</strong><small>@(distributor is null ? "hàng trên tay" : "của số hàng đã nhập ở đây")</small></div>
+        <div class="tr-arrow" style="--c:#C2410C;--t:@Thick(w.RepSold)"><span>bán cho</span><b class="num">@TraceModel.N(w.RepSold) <small>bao</small></b><u></u><small>@w.SaleCount lượt bán</small></div>
+        <div class="tr-node"><partial name="_Icon" model="@("store")" /><b>Điểm bán</b><small>@w.Outlets điểm đã mua</small></div>
+    </div>
+</section>
+
+<nav class="subnav mt-3" aria-label="Kiểu xem">
+    <a href="@Model.Query("npp")" aria-current="@(!Model.RepView ? "page" : null)">Vào và ra ở nhà phân phối</a>
+    <a href="@Model.Query("chuyen-vien")" aria-current="@(Model.RepView ? "page" : null)">Chuyên viên nhập rồi bán cho ai</a>
+</nav>
+
+@if (!Model.RepView)
+{
+    <section class="card-t">
+        <div class="p-3 pb-0"><p class="muted small mb-2">Công ty xuất là hàng vào kho nhà phân phối, chuyên viên nhập là hàng lấy ra. Ở nhà phân phối: đầu tháng + công ty xuất − chuyên viên nhập − bán kênh khác = còn trong kho (số sổ sách). Bấm một nhà phân phối để xem từng phiếu.</p></div>
+        <div class="tr-books">
+            @{ var laneMax = Model.LaneMax(); }
+            <div class="tr-lgd"><span><i class="in"></i>Công ty xuất cho nhà phân phối</span><span><i class="out"></i>Chuyên viên nhập từ nhà phân phối</span><small>Cột lên: hàng vào kho; cột xuống: hàng chuyên viên lấy ra. Rê chuột vào cột để xem từng phiếu, từng người.</small></div>
+            <div class="tr-row tr-head"><span>Nhà phân phối</span><span class="tr-lane-c">@Model.LaneAxis()</span><span>Công ty xuất</span><span>Chuyên viên nhập</span><span>Bán kênh khác</span><span>Còn trong kho</span></div>
+            @foreach (var b in r.Books)
+            {
+                <details class="tr-book" open="@(r.Books.Count == 1)">
+                    <summary class="tr-row"><span><b>@b.Row.Name</b><small class="muted d-block">@b.Row.Province@(b.Row.ReportedTo is { } rt ? $", báo bán ra đến {rt:dd/MM/yyyy}" : "")</small></span>
+                        <span class="tr-lane-c">@Model.Lane(b, laneMax)</span>
+                        <span class="num">@TraceModel.N(b.Row.Shipped)</span><span class="num">@TraceModel.N(b.Row.RepReceived)</span>
+                        <span class="num">@if (b.Row.OtherChannel is { } boc) { if (boc < 0) {<span class="tag bad" title="Chuyên viên nhập nhiều hơn số nhà phân phối báo bán ra">lệch @TraceModel.N(-boc)</span>} else {@TraceModel.N(boc)} } else {<span class="muted">—</span>}</span>
+                        <span class="num">@TraceModel.N(b.Row.Stock)</span></summary>
+                    <div class="tr-ledgers">
+                        <section class="tr-ledger" style="--c:#3A5BB0"><h3>Công ty xuất cho @b.Row.Name</h3>
+                            @foreach (var x in b.Shipments) {<div class="tr-line"><span><b>@x.Date.ToString("dd/MM/yyyy")</b><small>Phiếu @x.DocNo</small></span><strong class="num">@TraceModel.N(x.Qty)</strong></div>}
+                            @if (b.Shipments.Count == 0) {<p class="muted m-0">Chưa có phiếu xuất trong khoảng ngày.</p>}
+                            <div class="tr-line tr-sum"><span>Cộng @b.Shipments.Count phiếu</span><strong class="num">@TraceModel.N(b.Row.Shipped)</strong></div>
+                        </section>
+                        <section class="tr-ledger" style="--c:#0F8F7E"><h3>Chuyên viên nhập từ @b.Row.Name</h3>
+                            @foreach (var x in b.Intakes)
+                            {
+                                <a class="tr-line" href="@Model.Query("chuyen-vien")&cv=@x.RepId&npp=@b.Row.DistributorId"><span><b>@x.RepName</b><small>Nhập ngày @string.Join(", ", x.Dates.Select(d => d.ToString("dd/MM"))), còn trên tay @TraceModel.N(x.Left) bao</small></span><strong class="num">@TraceModel.N(x.Qty)</strong></a>
+                            }
+                            @if (b.Intakes.Count == 0) {<p class="muted m-0">Chưa có chuyên viên nhập trong khoảng ngày.</p>}
+                            <div class="tr-line tr-sum"><span>Cộng</span><strong class="num">@TraceModel.N(b.Row.RepReceived)</strong></div>
+                        </section>
+                    </div>
+                </details>
+            }
+            @if (r.Books.Count == 0) {<p class="empty p-4 m-0 muted text-center">Chưa có nhà phân phối nào.</p>}
+        </div>
+    </section>
+}
+else
+{
+    <div class="split">
+        <section class="card-b">
+            <h2>Dòng thời gian</h2>
+            <p class="muted">Mới nhất ở trên. Mở một lần nhập để thấy hàng đó đã bán bao nhiêu, ở đâu, còn bao nhiêu; mở một lần bán để lần ngược về lần nhập, kho và chuyến công ty xuất gần nhất trước đó.</p>
+            @{ var timeline = Model.Timeline(); DateOnly? day = null; }
+            @if (timeline.Count == 0) {<p class="muted">Không có lần nhập hay lần bán nào trong khoảng ngày này.</p>}
+            <ol class="tr-time">
+                @foreach (var e in timeline)
+                {
+                    var d = e.Lot?.Date ?? e.Sale!.Date;
+                    if (d != day)
+                    {
+                        day = d;
+                        <li class="tr-day">@Model.DayName(d)</li>
+                    }
+                    if (e.Lot is { } l)
+                    {
+                        <li class="tr-ev recv"><details><summary><span class="tr-dot"></span><span>@Model.Time(l.AtUtc) · <b>@l.RepName</b> nhập <b class="num">@TraceModel.N(l.Quantity)</b> bao @l.ProductName, @TraceModel.LotPlace(l)</span></summary>
+                            <div class="tr-body">
+                                <p class="m-0">Đã bán @TraceModel.N(l.UsedInPeriod) bao trong khoảng ngày, còn @TraceModel.N(l.Left) bao trên tay.@if (l.NearestShipment is { } ns) {<span> Chuyến công ty xuất gần nhất trước đó: @ns (chỉ để tham khảo).</span>}</p>
+                                <ul>@foreach (var u in Model.UsesOf(l)) {<li>@u.Sale.Date.ToString("dd/MM") @Model.Time(u.Sale.AtUtc): <b class="num">@TraceModel.N(u.Qty)</b> bao cho @u.Sale.OutletName</li>}</ul>
+                            </div></details></li>
+                    }
+                    else
+                    {
+                        var x = e.Sale!;
+                        <li class="tr-ev @(x.IsAdjustment ? "adj" : "sell")"><details><summary><span class="tr-dot"></span><span>@Model.Time(x.AtUtc) · <b>@x.RepName</b> @(x.IsAdjustment ? "điều chỉnh giảm" : "bán") <b class="num">@TraceModel.N(x.Quantity)</b> bao @x.ProductName@(x.IsAdjustment ? "" : " cho " + x.OutletName)</span></summary>
+                            <div class="tr-body"><ul>
+                                @foreach (var src in x.Sources)
+                                {
+                                    if (src.Lot is { } sl)
+                                    {
+                                        <li><b class="num">@TraceModel.N(src.Quantity)</b> bao từ @(sl.BeforePeriod ? "tồn đầu kỳ, " : "")lần nhập @sl.Date.ToString("dd/MM/yyyy") @Model.Time(sl.AtUtc) (@TraceModel.LotPlace(sl))@if (sl.NearestShipment is { } ns) {<span>; chuyến công ty xuất gần nhất trước đó: @ns</span>}</li>
+                                    }
+                                    else {<li><b class="num">@TraceModel.N(src.Quantity)</b> bao chưa có lần nhập nào bù (phiếu nhận có thể chưa ghi)</li>}
+                                }
+                            </ul></div></details></li>
+                    }
+                }
+            </ol>
+            @if (timeline.Count >= TraceModel.MaxEntries) {<p class="muted">Chỉ hiện @TraceModel.MaxEntries dòng mới nhất. Chọn một chuyên viên, thu hẹp khoảng ngày hoặc xuất Excel để xem đủ.</p>}
+        </section>
+        <aside class="card-b">
+            <h2>Tổng hợp</h2>
+            <p>Bán <b class="num">@TraceModel.N(r.Summary.Packs)</b> bao ở <b class="num">@r.Summary.Outlets</b> điểm bán.</p>
+            <h3 class="h6 fw-bold">Gồm những sản phẩm</h3>
+            <ul class="tr-list">@foreach (var (name, qty) in r.Summary.ByProduct) {<li><span>@name</span><b class="num">@TraceModel.N(qty)</b></li>}</ul>
+            <h3 class="h6 fw-bold mt-3">Ai bán</h3>
+            <ul class="tr-list">@foreach (var (name, qty) in r.Summary.ByRep) {<li><span>@name</span><b class="num">@TraceModel.N(qty)</b></li>}</ul>
+            @{ var opening = r.Lots.Where(l => l.BeforePeriod).ToList(); }
+            @if (opening.Count > 0)
+            {
+                <h3 class="h6 fw-bold mt-3">Tồn đầu kỳ (lần nhập số 0)</h3>
+                <ul class="tr-list">@foreach (var l in opening) {<li><span>@l.RepName, @l.ProductName, nhập @l.Date.ToString("dd/MM")</span><b class="num">@TraceModel.N(l.UsedInPeriod + l.Left)</b></li>}</ul>
+            }
+            @if (r.Debt > 0) {<p class="text-danger small mt-2">Có @TraceModel.N(r.Debt) bao đã bán mà chưa có lần nhập nào bù. Kiểm tra phiếu nhận còn thiếu.</p>}
+        </aside>
+    </div>
+}

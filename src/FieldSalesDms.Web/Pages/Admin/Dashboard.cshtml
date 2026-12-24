@@ -1,0 +1,116 @@
+@page "/admin/tong-quan"
+@model FieldSalesDms.Web.Pages.Admin.DashboardModel
+@{
+    var v = Model.View;
+    ViewData["Title"] = "Tổng quan";
+    ViewData["Sub"] = $"Đến hết ngày {v.To:dd/MM/yyyy}, so với kỳ trước tới cùng thời điểm.";
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    string AlertTitle(AlertKind k) => k switch { AlertKind.LowStock => "Sắp hết hàng", AlertKind.OverStock => "Tồn nhiều", AlertKind.BranchDecline => "Phân hiệu giảm", _ => "Chưa có phiếu đơn hôm nay" };
+    string Pct(decimal? x) => x is { } d ? (d > 0 ? "+" : "") + d.ToString("0.0", vi) + "%" : "";
+}
+<partial name="_BranchFilter" model='new BranchChips(Model.Branches, Model.BranchId, "ph")' />
+@if (v.Pace is { } pace)
+{
+    var gap = pace.ProjectedQuantity - pace.LastYearFullMonth;
+    var maxQ = Math.Max(Math.Max(pace.ProjectedQuantity, pace.LastYearFullMonth), 1m);
+    string W(decimal x) => (x * 100m / maxQ).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    <section class="card-b pace-hero mb-3" aria-labelledby="pace-h">
+        <div>
+            <h2 id="pace-h">Tháng @pace.Month dự kiến bằng <b class="@(pace.ProjectedPct >= 100 ? "good" : pace.ProjectedPct >= 90 ? "warn" : "poor")">@pace.ProjectedPct.ToString("0", vi)%</b> cùng kỳ năm trước@(gap < 0 ? $", thấp hơn khoảng {(-gap).ToString("N0", vi)} bao" : gap > 0 ? $", cao hơn khoảng {gap.ToString("N0", vi)} bao" : "")</h2>
+            <p class="muted">Nếu giữ nhịp bán hiện nay.@if (pace.NeededPerDay is { } need) {<text> Muốn bằng cả tháng năm trước, cần bán khoảng <b class="num">@need.ToString("N0", vi)</b> bao mỗi ngày trong @(pace.WorkDaysTotal - pace.WorkDaysPassed) ngày làm việc còn lại.</text>}</p>
+        </div>
+        <div class="pace-bars" role="img" aria-label="Đã bán @pace.SoldToDate.ToString("N0", vi) bao, cùng kỳ tới cùng ngày @pace.LastYearToSameDay.ToString("N0", vi), dự kiến @pace.ProjectedQuantity.ToString("N0", vi), cả tháng năm trước @pace.LastYearFullMonth.ToString("N0", vi)">
+            <div><span>Năm nay</span><i class="pb"><b style="width:@W(pace.SoldToDate)"></b><em style="left:@W(pace.SoldToDate);width:calc(@W(pace.ProjectedQuantity) - @W(pace.SoldToDate))"></em></i><small class="num">Đã bán @pace.SoldToDate.ToString("N0", vi) · dự kiến @pace.ProjectedQuantity.ToString("N0", vi)</small></div>
+            <div><span>Năm trước</span><i class="pb ly"><b style="width:@W(pace.LastYearToSameDay)"></b><em style="left:@W(pace.LastYearToSameDay);width:calc(@W(pace.LastYearFullMonth) - @W(pace.LastYearToSameDay))"></em></i><small class="num">Tới cùng ngày @pace.LastYearToSameDay.ToString("N0", vi) · cả tháng @pace.LastYearFullMonth.ToString("N0", vi)</small></div>
+        </div>
+    </section>
+}
+else {<p class="pace"><span class="muted">Chưa đủ 1 năm dữ liệu để so cùng kỳ.</span></p>}
+<div class="figs five">
+    @{ var grp = new Dictionary<string, string> { ["Sản lượng"] = "Thị trường", ["Doanh thu"] = "Báo cáo", ["Điểm có đơn"] = "Điểm bán", ["Đang hoạt động"] = "Đội ngũ", ["Hàng trên tay"] = "Hàng hóa" }; }
+    @foreach (var t in v.Tiles)
+    {
+        <a class="fig" href="@t.Href"><span>@NavMenu.ChipOf(grp.GetValueOrDefault(t.Label, ""))@t.Label</span><b class="num">@t.Value.ToString("N0", vi)<small> @t.Unit</small></b>@if (t.PctVsPrevious is { } pc) {@MiniChart.Delta(pc, "kỳ trước")}</a>
+    }
+</div>
+<div class="dash">
+    <div class="dash-main">
+        <section class="card-t mb-3">
+            <table class="table align-middle m-0 db-g">
+                <thead><tr><th scope="col">Phân hiệu</th><th scope="col" class="text-end">Doanh thu (đ)</th><th scope="col" class="text-end">Sản lượng</th><th scope="col" class="text-end">Hàng trên tay</th><th scope="col" class="text-end">Điểm có đơn</th><th scope="col" class="text-end">Độ phủ sản phẩm mới</th><th scope="col" class="text-end">Ngày đã chốt</th></tr></thead>
+                <tbody>
+                @foreach (var b in v.Branches)
+                {
+                    <tr class="rowlink" data-href="@b.Href">
+                        <th scope="row"><a href="@b.Href">@b.Name</a></th>
+                        <td class="text-end num">@b.Revenue.ToString("N0", vi)</td><td class="text-end num">@b.Quantity.ToString("N0", vi)</td>
+                        <td class="text-end num">@b.Stock.ToString("N0", vi)</td><td class="text-end num">@b.OutletsWithOrder.ToString("N0", vi)</td>
+                        <td class="text-end num">@(b.NewProductCoveragePct is { } c ? c.ToString("0.0", vi) + "%" : "–")</td>
+                        <td class="text-end num">@b.ClosedDaysPct.ToString("0.#", vi)%</td>
+                    </tr>
+                }
+                @if (v.Branches.Count == 0) {<tr><td colspan="7" class="empty">Chưa có phân hiệu nào trong phạm vi bạn được xem.</td></tr>}
+                </tbody>
+            </table>
+        </section>
+        <section class="card-b" data-collapse="trend">
+            <h2>Sản phẩm, 12 tuần gần nhất</h2>
+            <p class="muted small">Bao mỗi tuần, cùng thang đo; tuần từ thứ Hai, tới hết tuần trước. Hiện sản phẩm tăng nhanh nhất, giảm nhiều nhất (4 tuần cuối so 4 tuần trước) và sản phẩm mới.@(Model.CanTrend ? " Bấm một dòng để xem diễn biến của sản phẩm đó." : "")</p>
+            @if (v.Trend.Series.Count > 0)
+            {
+                var top = Math.Max(v.Trend.Series.Max(x => x.Quantities.DefaultIfEmpty(0).Max()), 1);
+                <div class="pm-list">
+                @for (var i = 0; i < v.Trend.Series.Count; i++)
+                {
+                    var x = v.Trend.Series[i];
+                    var color = FieldSalesDms.Web.Services.Insights.ProductLook.Color(x.Name, i);
+                    var n = x.Quantities.Count;
+                    string Pt(int k) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{(n == 1 ? 0 : k * 160.0 / (n - 1)):0.#},{36 - x.Quantities[k] * 34.0 / top:0.#}");
+                    var line = string.Join(" ", Enumerable.Range(0, n).Select(k => (k == 0 ? "M" : "L") + Pt(k)));
+                    var href = Model.CanTrend ? $"/admin/dien-bien?sp={x.ProductId}" : null;
+                    <a class="pm" href="@href" aria-label="@x.Name: tuần gần nhất @(n > 0 ? x.Quantities[^1].ToString("N0", vi) : "0") bao@(x.ChangePct is { } c0 ? $", {Pct(c0)} so 4 tuần trước" : "")">
+                        @Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Mark(x.Name, i, 30))
+                        <span class="pm-n"><b>@x.Name</b>@if (x.IsNew) {<span class="tag ok">Mới</span>}<small class="num">@x.Quantities.Sum().ToString("N0", vi) bao trong 12 tuần</small></span>
+                        <svg class="pm-c" viewBox="0 0 160 38" preserveAspectRatio="none" aria-hidden="true"><path d="@line L160,38 L0,38 Z" fill="@color" fill-opacity=".14" /><path d="@line" fill="none" stroke="@color" stroke-width="1.8" vector-effect="non-scaling-stroke" /></svg>
+                        <span class="pm-v"><b class="num">@(n > 0 ? x.Quantities[^1].ToString("N0", vi) : "0")</b>@if (x.ChangePct is { } c) {@MiniChart.Delta(c)}</span>
+                    </a>
+                }
+                </div>
+            }
+            else {<p class="empty">12 tuần qua chưa có phiếu đơn.</p>}
+        </section>
+        @if (v.Kpi is { } k)
+        {
+            <section class="card-b mt-3" data-collapse="kpi">
+                <h2>Điểm KPI tháng @k.Month/@k.Year</h2>
+                @if (k.AvgScore is { } avg)
+                {
+                    <p>Bình quân <b class="num">@avg.ToString("0.#", vi)</b> điểm@(k.LeadingBranch is { } lb ? $". Dẫn đầu: phân hiệu {lb}" : "").</p>
+                    <div class="rank-2"><div><h3 class="small">Cao nhất</h3>
+                    <ol class="rank-list">@foreach (var r in k.Top5) {<li><a href="/admin/doi-ngu/@r.RepId?thang=@($"{k.Year}-{k.Month:00}")">@r.Name</a> <b class="num">@KpiLabels.Number(r.Total, "0.#")</b></li>}</ol></div>
+                    @if (k.Bottom5.Count > 0)
+                    {
+                        <div><h3 class="small">Thấp nhất</h3>
+                        <ol class="rank-list">@foreach (var r in k.Bottom5) {<li><a href="/admin/doi-ngu/@r.RepId?thang=@($"{k.Year}-{k.Month:00}")">@r.Name</a> <b class="num">@KpiLabels.Number(r.Total, "0.#")</b></li>}</ol></div>
+                    }
+                    </div>
+                }
+                else {<p class="muted">Chưa có điểm. Điểm tạm tính có sau đêm đầu tiên có phiếu đơn.</p>}
+                <a href="/admin/doi-ngu/kpi">Xem bảng xếp loại</a>
+            </section>
+        }
+    </div>
+    <aside class="dash-side">
+        <section class="card-b mb-3" data-collapse="alerts">
+            <h2>Cảnh báo</h2>
+            @if (v.Alerts.Count == 0) {<p class="muted m-0">Không có cảnh báo.</p>}
+            @foreach (var g in v.Alerts.GroupBy(a => a.Kind))
+            {
+                var items = g.ToList();
+                <h3 class="al-h al-@(g.Key.ToString().ToLowerInvariant())">@AlertTitle(g.Key) <span class="num">@items.Count</span></h3>
+                <ul class="alerts">@foreach (var a in items.Take(3)) {<li><a href="@a.Href">@a.Text</a></li>}</ul>
+                @if (items.Count > 3) {<details class="al-more"><summary>Xem thêm @(items.Count - 3)</summary><ul class="alerts">@foreach (var a in items.Skip(3)) {<li><a href="@a.Href">@a.Text</a></li>}</ul></details>}
+            }
+        </section>
+    </aside>
+</div>

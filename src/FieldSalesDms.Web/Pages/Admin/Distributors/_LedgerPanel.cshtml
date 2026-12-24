@@ -1,0 +1,12 @@
+@model DistributorLedger
+@{ var t = Model.Total; }
+<dl class="sum">
+    <div><dt>Tồn đầu@(Model.OpeningAsOf is { } o ? $" ({o:dd/MM/yyyy})" : "")</dt><dd>@t.Opening.ToString("N0")</dd></div>
+    <div><dt>Công ty xuất</dt><dd>+ @t.Shipped.ToString("N0")</dd></div>
+    <div><dt>Nhà phân phối bán ra@(Model.ReportedTo is { } r ? $" (báo đến {r:dd/MM/yyyy})" : "")</dt><dd>− @t.SoldOut.ToString("N0")</dd></div>
+    <div class="tot"><dt>Còn ở nhà phân phối</dt><dd>@t.Stock.ToString("N0") bao</dd></div>
+</dl>
+<p><partial name="Distributors/_LedgerFlags" model="t" /></p>
+@if (t.Stock < 0) {<p class="text-danger">Số còn đang âm: thiếu tồn đầu hoặc thiếu phiếu công ty xuất.</p>}
+@if (t.Gap) {<p class="text-danger">Chuyên viên đã nhập @t.RepReceived.ToString("N0") bao, nhà phân phối mới báo bán ra @t.SoldOut.ToString("N0") bao.</p>}
+@if (t.OverStock) {<p>Đủ bán khoảng @Math.Round(t.DaysOfStock!.Value).ToString("N0") ngày.</p>}

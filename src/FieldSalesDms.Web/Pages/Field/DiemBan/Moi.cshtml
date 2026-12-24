@@ -1,0 +1,79 @@
+@page "/field/diem-ban/moi"
+@model FieldSalesDms.Web.Pages.Field.DiemBan.MoiModel
+@{
+    ViewData["Back"] = "/field/diem-ban";
+    ViewData["BackText"] = "Điểm bán";
+    ViewData["Title"] = "Thêm điểm bán";
+    ViewData["Sub"] = "Nhập số điện thoại trước để tránh trùng";
+    var rep = User.FindFirst("full_name")?.Value;
+}
+<form class="f-visit" data-outlet-form novalidate data-rep="@rep" data-lat="@Model.Lat" data-lng="@Model.Lng">
+    <label class="f-lb d-block" for="Phone">Số điện thoại chủ điểm</label>
+    <input class="form-control f-search" id="Phone" name="Phone" inputmode="tel" autocomplete="off" maxlength="15" placeholder="Ví dụ 0912 334 512"
+           hx-get="/field/diem-ban/moi?handler=Phone" hx-trigger="input changed delay:400ms" hx-target="#dup" hx-include="this" />
+    <div id="dup" aria-live="polite"></div>
+
+    <label class="f-lb d-block" for="Name">Tên cửa hàng</label>
+    <input class="form-control f-search" id="Name" name="Name" maxlength="150" placeholder="Ví dụ Tạp hóa Thanh Bình" />
+    <label class="f-lb d-block" for="OwnerName">Tên chủ <span class="muted">(không bắt buộc)</span></label>
+    <input class="form-control f-search" id="OwnerName" name="OwnerName" maxlength="100" placeholder="Ví dụ Hà Văn Bình" />
+
+    <h2 class="f-lb">Loại điểm</h2>
+    <fieldset class="f-reasons" aria-label="Loại điểm">
+        @foreach (var (type, label) in FieldSalesDms.Web.Pages.Field.DiemBan.MoiModel.Types)
+        {
+            <label><input type="radio" name="Type" value="@type" checked="@(type == Model.Type)" /><span>@label</span></label>
+        }
+    </fieldset>
+    <label class="f-lb d-block" for="CommuneId">Xã, phường</label>
+    <select class="form-select f-search" id="CommuneId" name="CommuneId">
+        <option value="">Chọn xã, phường</option>
+        @foreach (var (id, name) in Model.Communes) { <option value="@id" selected="@(id == Model.CommuneId)">@name</option> }
+    </select>
+    <label class="f-lb d-block" for="Address">Địa chỉ chi tiết <span class="muted">(không bắt buộc)</span></label>
+    <input class="form-control f-search" id="Address" name="Address" maxlength="250" placeholder="Số nhà, thôn, đường" />
+
+    <p class="f-gps" data-gps aria-live="polite">Đang lấy vị trí…</p>
+
+    <section class="f-cam" data-photo-box>
+        <h2 class="f-lb">Ảnh mặt tiền <small class="muted">(chụp một lần khi thêm điểm)</small></h2>
+        @* Màn camera phủ kín giống phiếu đơn (F3c): khung ngắm, dấu sẽ in lên ảnh; không chọn ảnh có sẵn (BR-161) *@
+        <div class="f-camx" data-cam-view role="dialog" aria-modal="true" aria-label="Chụp ảnh mặt tiền" hidden>
+            <div class="f-camx-top">
+                <button type="button" class="f-camx-close" data-cam-close aria-label="Đóng camera"><partial name="_Icon" model="@("x")" /></button>
+                <span class="f-camx-gps info">Đưa mặt tiền vào khung, thấy rõ biển hiệu</span>
+            </div>
+            <div class="f-camx-stage">
+                <video playsinline muted data-cam-video></video>
+                <i class="f-camx-frame" aria-hidden="true"></i>
+                <div class="f-camx-stamp" data-cam-stamp aria-hidden="true"></div>
+            </div>
+            <p class="f-camx-hint"><partial name="_Icon" model="@("lock")" />Chỉ chụp trực tiếp, không chọn ảnh có sẵn</p>
+            <div class="f-camx-bar"><button type="button" class="f-camx-shut" data-cam-shot aria-label="Chụp ảnh"><i></i></button></div>
+        </div>
+        <img class="f-cam-pic" data-cam-pic alt="Ảnh mặt tiền vừa chụp" hidden />
+        <button type="button" class="btn btn-outline-primary f-big w-100" data-cam-open><partial name="_Icon" model="@("camera")" /> <span data-cam-label>Chụp mặt tiền</span></button>
+        <input type="file" accept="image/*" capture="environment" data-cam-fallback hidden />
+    </section>
+
+    <label class="f-consent">
+        <input type="checkbox" name="OwnerConsent" value="true" />
+        <span><b>Chủ điểm đã đồng ý</b><small>@ConsentTexts.OutletOwner</small></span>
+    </label>
+
+    <p class="f-err" data-err role="alert" hidden></p>
+    <div class="f-foot"><button type="submit" class="btn btn-primary f-big" data-save>Lưu điểm bán</button></div>
+</form>
+<section class="f-done" data-done hidden aria-live="polite">
+    <div class="f-done-ok"><partial name="_Icon" model="@("check")" /></div>
+    <h2 data-done-title>Đã lưu điểm bán</h2>
+    <p data-done-text></p>
+    <a class="btn btn-primary f-big w-100" data-done-visit href="/field/phieu-don" hidden>Lập phiếu tại điểm này</a>
+    <a class="btn btn-outline-primary f-big w-100 mt-2" href="/field">Về Hôm nay</a>
+</section>
+@section Scripts {
+    <script src="~/js/photo.js" asp-append-version="true"></script>
+    <script src="~/js/camera.js" asp-append-version="true"></script>
+    <script src="~/js/geo.js" asp-append-version="true"></script>
+    <script src="~/js/outlet-form.js" asp-append-version="true"></script>
+}

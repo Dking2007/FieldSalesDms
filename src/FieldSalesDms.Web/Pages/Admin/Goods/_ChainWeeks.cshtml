@@ -1,0 +1,41 @@
+@model IReadOnlyList<ChainWeek>
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@* Ba đường 12 tuần: công ty xuất, chuyên viên nhập, chuyên viên bán. Vẽ phía máy chủ bằng SVG, không cần thư viện biểu đồ. *@
+@{
+    const double W = 560, H = 200, L = 46, R = 12, T = 10, B = 26;
+    var max = Math.Max(1, Model.Max(w => Math.Max(w.Shipped, Math.Max(w.RepReceived, w.RepSold))));
+    double X(int i) => L + i * (W - L - R) / Math.Max(1, Model.Count - 1);
+    double Y(long v) => T + (H - T - B) * (1 - (double)v / max);
+    (string Label, string Color, Func<ChainWeek, long> Value)[] lines =
+    [
+        ("Công ty xuất", "#0E2148", w => w.Shipped),
+        ("Chuyên viên nhập", "#0F8F7E", w => w.RepReceived),
+        ("Chuyên viên bán", "#C2410C", w => w.RepSold),
+    ];
+}
+<div class="ch-legend">@foreach (var l in lines) {<span><i style="background:@l.Color"></i>@l.Label</span>}</div>
+<svg class="ch-weeks" viewBox="0 0 @W @H" width="100%" role="img" aria-label="Công ty xuất, chuyên viên nhập, chuyên viên bán trong 12 tuần gần nhất">
+    @for (var g = 0; g <= 4; g++)
+    {
+        var v = max * g / 4;
+        <g><line x1="@L" x2="@(W - R)" y1="@ChainModel.Inv(Y(v))" y2="@ChainModel.Inv(Y(v))" stroke="#E9EDF3" />
+        <text x="@(L - 6)" y="@ChainModel.Inv(Y(v) + 4)" text-anchor="end" font-size="11" fill="#5B6578">@ChainModel.N(v)</text></g>
+    }
+    @for (var i = 0; i < Model.Count; i += 3)
+    {
+        <g><text x="@ChainModel.Inv(X(i))" y="@(H - 6)" text-anchor="middle" font-size="11" fill="#5B6578">@Model[i].WeekStart.ToString("dd/MM")</text></g>
+    }
+    @foreach (var l in lines)
+    {
+        <polyline fill="none" stroke="@l.Color" stroke-width="2" stroke-linejoin="round" points="@string.Join(" ", Model.Select((w, i) => ChainModel.Inv(X(i)) + "," + ChainModel.Inv(Y(l.Value(w)))))" />
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            <circle cx="@ChainModel.Inv(X(i))" cy="@ChainModel.Inv(Y(l.Value(Model[i])))" r="3" fill="@l.Color"><title>@l.Label, tuần từ @Model[i].WeekStart.ToString("dd/MM"): @ChainModel.N(l.Value(Model[i])) bao</title></circle>
+        }
+    }
+</svg>
+<table class="visually-hidden">
+    <caption>Số bao 12 tuần gần nhất</caption>
+    <thead><tr><th scope="col">Tuần từ</th>@foreach (var l in lines) {<th scope="col">@l.Label</th>}</tr></thead>
+    <tbody>@foreach (var w in Model) {<tr><td>@w.WeekStart.ToString("dd/MM/yyyy")</td>@foreach (var l in lines) {<td>@l.Value(w)</td>}</tr>}</tbody>
+</table>

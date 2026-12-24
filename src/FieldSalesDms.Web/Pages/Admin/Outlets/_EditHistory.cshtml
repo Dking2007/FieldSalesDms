@@ -1,0 +1,12 @@
+@model IReadOnlyList<EditRow>
+@inject IClock Clock
+<section class="card-b">
+    <h2>Lịch sử sửa thông tin</h2>
+    @if (Model.Count == 0) {<p class="muted m-0">Chưa có lần sửa nào.</p>}
+    <ul class="op-list">
+        @foreach (var e in Model)
+        {
+            <li><span class="num">@Clock.ToLocal(e.AtUtc).ToString("dd/MM/yyyy HH:mm")</span> · @(e.By ?? "Phần mềm")<span class="d-block">@e.What</span>@if (e.Reason is { Length: > 0 } r) {<small class="muted d-block">Lý do: @r</small>}</li>
+        }
+    </ul>
+</section>

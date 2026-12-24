@@ -1,0 +1,3 @@
+@model (string Name, int Index)
+@* Tên mặt hàng kèm ô biểu tượng màu riêng (design-system.md "Màu và biểu tượng mặt hàng") *@
+<span class="pmk">@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Mark(Model.Name, Model.Index, 24))<span>@Model.Name</span></span>

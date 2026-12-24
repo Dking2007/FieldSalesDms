@@ -1,0 +1,36 @@
+@model FieldSalesDms.Web.Pages.Field.Plan.DayModel.OutletBlock
+@{ var d = Model.Date.ToString("yyyy-MM-dd"); }
+<section class="f-sug" id="sug-@Model.Commune.Id" aria-label="Điểm bán ở @Model.Commune.Name">
+    <h3>@Model.Commune.Name</h3>
+    @if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+    @if (Model.Items.Count == 0)
+    {
+        <p class="muted m-0">Chưa có điểm bán nào của anh/chị ở xã này.</p>
+    }
+    <ul>
+        @foreach (var o in Model.Items)
+        {
+            var on = Model.Planned.Contains(o.OutletId);
+            var since = o.DaysSinceVisit is { } n ? $"{n} ngày chưa ghé" : "Chưa ghé lần nào";
+            if (o.Hint is { } hint) since += " · " + hint;
+            <li>
+                @if (Model.Editable)
+                {
+                    <form method="post" action="/field/ke-hoach/ngay?handler=ToggleOutlet&d=@d" hx-post="/field/ke-hoach/ngay?handler=ToggleOutlet&d=@d" hx-target="#sug-@Model.Commune.Id" hx-swap="outerHTML">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="outletId" value="@o.OutletId" />
+                        <input type="hidden" name="xa" value="@Model.Commune.Id" />
+                        <button class="f-pick @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")">
+                            <span><b>@o.Name</b><small>@since</small></span>
+                            <i>@(on ? "Đã chọn" : "Thêm")</i>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="f-pick @(on ? "on" : "")"><span><b>@o.Name</b><small>@since</small></span>@if (on) {<i>Đã chọn</i>}</div>
+                }
+            </li>
+        }
+    </ul>
+</section>

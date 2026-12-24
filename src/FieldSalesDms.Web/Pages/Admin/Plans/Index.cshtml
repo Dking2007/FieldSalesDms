@@ -1,0 +1,85 @@
+@page "/admin/ke-hoach"
+@model FieldSalesDms.Web.Pages.Admin.Plans.IndexModel
+@inject PermissionService PermsSvc
+@{ var canProfile = await PermsSvc.HasAsync(User, Perm.TravelView) || await PermsSvc.HasAsync(User, Perm.KpiView); }
+@{
+    var g = Model.Grid;
+    var end = Model.Week.AddDays(5);
+    ViewData["Title"] = $"Kế hoạch tuần {WeekMath.IsoWeek(Model.Week)}, từ {Model.Week:dd} đến {end:dd/MM}";
+    var missing = g.Rows.Where(r => r.Status is null or PlanStatus.Draft).Select(r => r.RepName).ToList();
+    var place = Model.Branches.FirstOrDefault(b => b.Id == Model.BranchId)?.Name ?? (Model.Branches.Count == 1 ? Model.Branches[0].Name : "Tất cả phân hiệu");
+    var none = missing.Count switch { 0 => "", <= 2 => $" {string.Join(" và ", missing)} chưa trình.", _ => $" {string.Join(", ", missing.Take(2))} và {missing.Count - 2} người khác chưa trình." };
+    var extra = (g.LateCount > 0 ? $" {g.LateCount} người trình trễ." : "") + (g.ChangedDayCount > 0 ? $" {g.ChangedDayCount} ngày đã đổi sau khi trình." : "");
+    ViewData["Sub"] = g.Rows.Count == 0 ? "Chuyên viên tự lập kế hoạch, không cần duyệt." : $"{place}: {g.SubmittedCount} / {g.Rows.Count} người đã trình.{none}{extra}";
+    var maxVisits = Math.Max(1, g.Rows.Select(r => r.TotalVisits).DefaultIfEmpty(0).Max());
+    var days = WeekMath.WorkDays(Model.Week);
+}
+@section Tools {
+    <nav class="seg" aria-label="Chọn tuần">
+        <a href="@Model.Link(Model.Week.AddDays(-7))" aria-label="Tuần trước">‹</a>
+        <a href="@Model.Link()" aria-current="true">Tuần @WeekMath.IsoWeek(Model.Week)</a>
+        <a href="@Model.Link(Model.Week.AddDays(7))" aria-label="Tuần sau">›</a>
+    </nav>
+    @if (Model.CanExport)
+    {
+        <a class="btn btn-outline-primary" href="/admin/ke-hoach?handler=Export&tuan=@Model.Week.ToString("yyyy-MM-dd")&phanHieu=@BranchFilter.Arg(Model.BranchId)"><partial name="_Icon" model="@("dl")" /> Xuất Excel cả lưới</a>
+    }
+}
+<partial name="_BranchFilter" model='new BranchChips(Model.Branches.Select(b => (b.Id, b.Name)).ToList(), Model.BranchId)' />
+
+<div class="plan-wrap">
+    <section class="card-t ovx">
+        @if (g.Rows.Count == 0)
+        {
+            <p class="muted p-3 m-0">Chưa có chuyên viên nào trong phạm vi của bạn.</p>
+        }
+        else
+        {
+            <table class="table plan-grid m-0">
+                <thead>
+                    <tr><th scope="col">Chuyên viên</th>@foreach (var d in days) {<th scope="col">@WeekMath.DayLabel(d)</th>}<th scope="col">Tổng lượt ghé</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var r in g.Rows)
+                {
+                    var st = Model.Status(r);
+                    var stCls = r.Status is null or PlanStatus.Draft ? "bad" : r.IsLate ? "warn" : "ok";
+                    <tr class="@(Model.Detail?.Plan.PlanId == r.PlanId && r.PlanId is not null ? "sel" : "")">
+                        <th scope="row"><div class="pl-who"><i class="ava" style="--c:@(r.PlanId is null ? "#64748B" : "#2A55BD")" aria-hidden="true">@TeamMember.InitialsOf(r.RepName)</i><div>
+                            @if (r.PlanId is { } pid)
+                            {
+                                <a href="@Model.Link(planId: pid)" hx-get="/admin/ke-hoach?handler=Detail&planId=@pid" hx-target="#plan-detail" hx-push-url="@Model.Link(planId: pid)">@r.RepName</a>
+                            }
+                            else {<b>@r.RepName</b>}
+                            <small class="d-block muted">@r.BranchName@if (canProfile) {<text>, <a href="/admin/doi-ngu/@r.RepId">hồ sơ</a></text>}</small>
+                            <span class="tag @stCls">@st</span>
+                        </div></div></th>
+                        @if (r.PlanId is null)
+                        {
+                            <td colspan="6" class="pc-none">Chưa có kế hoạch.@if (r.Phone is { } ph) {<text> Số điện thoại: <a href="tel:@ph">@PhoneNumber.Format(ph)</a></text>}</td>
+                        }
+                        else
+                        {
+                            @foreach (var c in r.Cells)
+                            {
+                                var cls = c.DayType switch { PlanDayType.Restock => "rc", PlanDayType.Off => "off", _ => c.Label == "Chưa chọn xã" ? "none" : "" };
+                                <td class="pc @cls @(c.ChangedAfterSubmit ? "chg" : "")" data-tt="@(c.SubmittedLabel is { } sl ? $"{(c.ChangedAfterSubmit ? "Đã đổi sau khi trình|" : "")}Lúc trình: {sl}|Hiện tại: {c.Label}" : null)">
+                                    <b>@c.Label</b>
+                                    @if (c.OutletCount > 0) {<small>@c.OutletCount điểm</small>}
+                                    @if (c.ChangedAfterSubmit) {<em>đã đổi</em>}
+                                </td>
+                            }
+                        }
+                        <td class="pl-sum"><span data-tt="Cả tuần|@r.TotalVisits.ToString("N0") lượt ghé theo kế hoạch"><i style="width:@(r.TotalVisits * 100 / maxVisits)%"></i></span><b class="num">@r.TotalVisits.ToString("N0")</b></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+        <div class="legend px-3 pb-3"><span><i class="lg-field"></i>đi bán</span><span><i class="lg-rc"></i>nhận hàng</span><span><i class="lg-chg"></i>đã đổi sau khi trình</span></div>
+    </section>
+    <section id="plan-detail" class="card-b" aria-live="polite">
+        @if (Model.Detail is { } det) { <partial name="_PlanDetail" model="det" /> }
+        else {<p class="muted m-0">Chọn tên một chuyên viên để xem bản trình ban đầu cạnh bản hiện tại.</p>}
+    </section>
+</div>

@@ -1,0 +1,106 @@
+@page "/admin/diem-ban/cho-xac-minh"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.VerifyModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = "Xác minh điểm bán";
+    ViewData["Sub"] = $"{Model.Rows.Count:N0} điểm mới chờ xác minh";
+    var cur = Model.Current;
+}
+@section Tabs {<partial name="_SubNav" model="Model.Tabs" />}
+<partial name="_BranchFilter" model='new BranchChips(Model.Branches, Model.BranchId)' />
+<div id="vf">
+    @if (Model.Done is { } done) {<div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>}
+    @if (Model.Error is { } err) {<div class="f-alert" role="alert">@err</div>}
+    @if (Model.Rows.Count == 0)
+    {
+        <section class="card-b"><p class="muted m-0">Không còn điểm bán nào chờ xác minh.</p></section>
+    }
+    else
+    {
+        <div class="rv vf">
+            <section class="card-b rv-list" aria-label="Điểm chờ xác minh">
+                <h2>Chờ xác minh</h2>
+                @foreach (var o in Model.Rows)
+                {
+                    var on = cur?.Id == o.Id;
+                    <a class="rv-item @(on ? "on" : "")" href="?id=@o.Id&phanHieu=@BranchFilter.Arg(Model.BranchId)" aria-current="@(on ? "true" : null)">
+                        <span><b>@o.Name</b><small>@(o.RepName ?? "Chưa giao") · @Clock.ToLocal(o.CreatedAtUtc).ToString("dd/MM HH:mm")</small>
+                            @if (o.Candidates.Count > 0) {<span class="tag warn">Có thể trùng</span>}
+                            @if (o.FrontPhotoId is null && o.FrontPhotoPath is null) {<span class="tag">Chưa có ảnh</span>}
+                        </span>
+                    </a>
+                }
+            </section>
+            @if (cur is not null)
+            {
+                <section class="card-b vf-detail" aria-live="polite">
+                    <h2>@cur.Name @if (cur.Candidates.FirstOrDefault() is { } top) {<span class="tag warn">@top.ReasonText</span>}</h2>
+                    <div class="vf-grid">
+                        <div class="vf-col">
+                            <partial name="_Photo" model='(cur.FrontPhotoId, cur.FrontPhotoPath, "vf-photo")' />
+                            <dl class="kv">
+                                <dt>Mã</dt><dd>@cur.Code</dd>
+                                <dt>Chủ</dt><dd>@(cur.OwnerName ?? "Chưa có")</dd>
+                                <dt>Điện thoại</dt><dd class="num">@(cur.Phone is null ? "Chưa có" : PhoneNumber.Format(cur.Phone))</dd>
+                                <dt>Xã, phường</dt><dd>@cur.Commune</dd>
+                                <dt>Địa chỉ</dt><dd>@(cur.Address ?? "Chưa có")</dd>
+                                <dt>Chuyên viên</dt><dd>@(cur.RepName ?? "Chưa giao")</dd>
+                            </dl>
+                        </div>
+                        <div class="vf-col">
+                            @if (cur.Lat is { } lat && cur.Lng is { } lng)
+                            {
+                                <div class="vf-map" data-verify-map data-points="@string.Join(";", new[] { $"{GeoPoint.Text(lat)},{GeoPoint.Text(lng)}" }.Concat(cur.Candidates.Where(c => c.Lat != null && c.Lng != null).Select(c => $"{GeoPoint.Text(c.Lat!.Value)},{GeoPoint.Text(c.Lng!.Value)}")))" role="img" aria-label="Vị trí điểm mới và các điểm có thể trùng"></div>
+                                <small class="muted">Số 1: điểm mới. Số 2 trở đi: điểm có thể trùng, theo thứ tự bên dưới.</small>
+                            }
+                            else {<p class="muted">Điểm này chưa có vị trí.</p>}
+                        </div>
+                    </div>
+                    @if (cur.Candidates.Count > 0)
+                    {
+                        <h3 class="mt-3">Điểm đã có, có thể trùng</h3>
+                        <div class="vf-cands">
+                            @for (var i = 0; i < cur.Candidates.Count; i++)
+                            {
+                                var c = cur.Candidates[i];
+                                <article class="vf-cand">
+                                    <partial name="_Photo" model='(c.FrontPhotoId, c.FrontPhotoPath, "vf-thumb")' />
+                                    <div>
+                                        <b><span class="vf-no">@(i + 2)</span> @c.Name</b>
+                                        <small class="d-block">@c.ReasonText</small>
+                                        <small class="muted d-block">@(c.Phone is null ? "Chưa có số" : PhoneNumber.Format(c.Phone)) · @(c.RepName ?? "Chưa giao") · @(c.LastSaleAtUtc is { } ls ? "mua lần cuối " + Clock.ToLocal(ls).ToString("dd/MM") : "chưa có đơn")</small>
+                                        <button type="button" class="btn btn-outline-danger btn-sm mt-1" data-merge-open data-source="@cur.Id" data-target="@c.OutletId" data-source-name="@cur.Name" data-target-name="@c.Name">Gộp hai điểm</button>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                    <form method="post" asp-page-handler="Verify" hx-post="?handler=Verify" hx-target="#vf" hx-select="#vf" hx-swap="outerHTML" class="f-actions mt-3">
+                        <input type="hidden" name="id" value="@cur.Id" />
+                        <button class="btn btn-primary"><partial name="_Icon" model="@("check")" />@(cur.Candidates.Count > 0 ? "Là điểm khác, xác minh" : "Xác minh")</button>
+                    </form>
+                </section>
+            }
+        </div>
+    }
+    <dialog class="dlg" id="merge-dlg" aria-labelledby="merge-title">
+        <form method="post" asp-page-handler="Merge" hx-post="?handler=Merge" hx-target="#vf" hx-select="#vf" hx-swap="outerHTML">
+            <h2 id="merge-title">Gộp hai điểm bán</h2>
+            <p class="muted">Phiếu đơn, kế hoạch và đề xuất đang chờ của điểm bị gộp chuyển sang điểm giữ lại. Điểm bị gộp không còn hiện ở đâu nữa. Không hoàn tác được.</p>
+            <fieldset class="checks">
+                <legend>Giữ lại điểm</legend>
+                <label><input type="radio" name="keep" value="target" checked /> <span data-name="target"></span> (điểm đã có)</label>
+                <label><input type="radio" name="keep" value="source" /> <span data-name="source"></span> (điểm mới)</label>
+            </fieldset>
+            <input type="hidden" name="sourceId" />
+            <input type="hidden" name="targetId" />
+            <label class="d-block mt-2">Lý do (không bắt buộc)<input name="reason" class="form-control" maxlength="250" autocomplete="off" /></label>
+            <div class="f-actions mt-3"><button type="button" class="btn btn-link" data-dlg-close>Thôi</button><button class="btn btn-danger">Gộp hai điểm</button></div>
+        </form>
+    </dialog>
+</div>
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+    <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/outlet-verify.js" asp-append-version="true"></script>
+}

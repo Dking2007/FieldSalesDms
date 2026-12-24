@@ -1,0 +1,32 @@
+bin/
+obj/
+.vs/
+*.user
+uploads/
+archive/
+logs/
+.env
+appsettings.*.local.json
+
+# Local / editor
+.vscode/
+*.swp
+Thumbs.db
+desktop.ini
+__pycache__/
+*.pyc
+
+# Real data stays out of git (keep folder placeholders)
+data/samples/*
+!data/samples/.gitkeep
+!data/samples/README.md
+*.bak
+*.dump
+*.sql.gz
+
+# Secrets
+secrets.json
+*.pfx
+*.pem
+audit-anchor/
+keys/

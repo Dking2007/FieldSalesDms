@@ -1,0 +1,51 @@
+@page "/admin/truc-tiep"
+@model FieldSalesDms.Web.Pages.Admin.Live.IndexModel
+@{
+    ViewData["Title"] = "Trực tiếp hôm nay";
+    ViewData["Sub"] = "Vị trí lần cuối chuyên viên dùng phần mềm hôm nay, không phải theo dõi liên tục.";
+    var cur = Model.Live.Scope.BranchId;
+}
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+    <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/map-kit.js" asp-append-version="true"></script>
+    <script src="~/js/live.js" asp-append-version="true"></script>
+}
+<div class="live-bar mb-3">
+    <partial name="_BranchFilter" model='new BranchChips(Model.Branches, cur, "ph", Css: "m-0", Drop: ["after"])' />
+    <span class="muted small">Tự cập nhật mỗi @Model.Live.RefreshSeconds giây</span>
+</div>
+@section Tools {<a class="btn btn-primary" href="/admin/truc-tiep/trinh-chieu@(Model.Query == "" ? "" : "?" + Model.Query)"><partial name="_Icon" model="@("tv")" />Trình chiếu TV</a>}
+<div id="live-strip" class="ops-strip six mb-3"><partial name="_LiveStrip" model="Model.Live.Totals" /></div>
+<div class="live">
+    <section class="card-b live-mapcard">
+        <div id="lmap" class="opsmap livemap" data-journey="/admin/truc-tiep?handler=Journey&rep=" data-street="@Model.Tiles.StreetUrl" data-street-attr="@Model.Tiles.StreetAttribution"
+             data-sat="@Model.Tiles.SatelliteUrl" data-sat-attr="@Model.Tiles.SatelliteAttribution">
+            <div class="live-off" hidden><button type="button" class="btn btn-sm btn-warning" data-off></button></div>
+            <div class="omap-off">Chưa tải được bản đồ nền. Danh sách chuyên viên và bảng tin bên cạnh vẫn cập nhật.</div>
+            <div class="map-empty" data-map-empty hidden><b>Chưa có ai trên bản đồ</b><span>Chấm của từng chuyên viên hiện ngay khi họ gửi phiếu đầu tiên trong ngày, kèm vị trí. Trang tự cập nhật, không cần tải lại.</span></div>
+        </div>
+        <div class="legend mt-2">
+            <span><i class="dot fresh"></i>Dưới 30 phút</span><span><i class="dot stale"></i>30 đến 120 phút</span><span><i class="dot silent"></i>Im lặng, trên 120 phút</span>
+        </div>
+        <p class="muted small m-0 mt-1" data-jnote hidden>Hành trình hôm nay: thứ tự các điểm đã đến, không phải đường đi thật. Nét đứt là hơn 2 giờ không dùng phần mềm. <button type="button" class="btn btn-link btn-sm p-0" data-jclear>Bỏ hành trình</button></p>
+    </section>
+    <aside class="live-side">
+        <section class="card-b">
+            <h2>Chuyên viên</h2>
+            <div id="live-reps"><partial name="_LiveReps" model="Model.Live.Positions" /></div>
+        </section>
+        <section class="card-b">
+            <h2>Vừa xảy ra</h2>
+            <ul id="feed" class="lfeed">
+                @foreach (var e in Model.Live.Batch.Events.Reverse())
+                {
+                    <partial name="_LiveEvent" model="(Model, e)" />
+                }
+            </ul>
+            @if (Model.Live.Batch.Events.Count == 0) {<p class="muted small m-0" data-empty>Hôm nay chưa có phiếu nào. Việc mới sẽ hiện ở đây.</p>}
+        </section>
+    </aside>
+</div>
+<div id="live-poll" hx-get="@Model.PollUrl" hx-trigger="every @(Model.Live.RefreshSeconds)s" hx-target="#feed" hx-swap="afterbegin"></div>
+<script id="live-pos" type="application/json">@Html.Raw(Model.PositionsJson())</script>

@@ -1,0 +1,281 @@
+@page "/admin/thi-truong"
+@model FieldSalesDms.Web.Pages.Admin.ThiTruong.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.ThiTruong
+@using FieldSalesDms.Web.Services.Insights
+@inject FieldSalesDms.Web.Services.IClock Clock
+@{
+    var v = Model.View;
+    ViewData["Title"] = "Thị trường";
+    // BR-221: số đã bán tính đến hết hôm qua; thanh phiên tháng ở trên tính cả hôm nay, nên ghi rõ mốc để hai chỗ không bị hiểu là lệch nhau
+    var isYesterday = v.SoldThrough == Clock.BusinessDate(Clock.UtcNow).AddDays(-1);
+    ViewData["Sub"] = $"Số đã bán đến hết {v.SoldThrough:dd/MM/yyyy}{(isYesterday ? " (hôm qua)" : "")}, chưa gồm hôm nay. Sau ngày đó là dự kiến.";
+    var shortEnd = WeekMath.WeekStartOf(v.SoldThrough.AddDays(1)).AddDays(7 * MarketService.ShortWeeks - 1);
+    var periodText = v.Period.Label + (v.Period.To > v.SoldThrough && v.Period.From <= v.SoldThrough ? $", đã bán đến hết {v.SoldThrough:dd/MM}" : "");
+    var maxRank = Math.Max(1, v.ProductRanks.Select(r => r.Qty).DefaultIfEmpty(0).Max());
+    var maxArea = Math.Max(1, v.AreaRanks.Select(r => r.Qty).DefaultIfEmpty(0).Max());
+    var mx = Model.MatrixMode is "cung-ky" or "so-bao" ? Model.MatrixMode : "ty-trong";
+    var heatMax = Math.Max(1, v.Heat.Select(h => h.Value).DefaultIfEmpty(0).Max());
+    var thousand = heatMax >= 100_000;
+    var levels = Enum.GetValues<MarketLevel>();
+    string W(double part, double max) => (part / max * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    string Tone(decimal? diff) => diff is not { } x || Math.Abs(x) < 4 ? "" : x >= 10 ? "mk-hi2" : x > 0 ? "mk-hi1" : x <= -10 ? "mk-lo2" : "mk-lo1";
+    var mtot = v.MatrixTotal;
+}
+@section Scripts {
+    <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+    <script src="~/js/market.js" asp-append-version="true"></script>
+}
+@section Tools {
+<form method="get" class="mk-top m-0" data-autosubmit>
+    <label class="mk-sel"><span class="visually-hidden">Khu vực</span>
+        <select name="kv" aria-label="Khu vực">
+            @foreach (var a in v.Areas)
+            {
+                <option value="@a.Key" selected="@(a.Key == v.AreaKey)">@a.Name@(a.Key[0] == 'r' && a.Sub.Length > 0 ? " · " + a.Sub : "")</option>
+            }
+        </select>
+    </label>
+    @if (v.ProductId is { } sp0) {<input type="hidden" name="sp" value="@sp0" />}
+    <input type="hidden" name="cap" value="@MarketCalendar.Slug(Model.Level)" />
+    <input type="hidden" name="ngay" value="@v.Period.From.ToString("yyyy-MM-dd")" />
+    <noscript><button class="btn btn-outline-primary">Xem</button></noscript>
+</form>
+}
+<div class="mk" data-market>
+    <nav class="mk-ps" aria-label="Mặt hàng">
+        <a class="mk-p @(v.ProductId is null ? "on" : "")" href="@Model.Link(clearProduct: true)" aria-current="@(v.ProductId is null ? "true" : null)">Tất cả mặt hàng</a>
+        @foreach (var p in v.Products)
+        {
+            <a class="mk-p @(v.ProductId == p.Id ? "on" : "")" href="@Model.Link(product: p.Id)" aria-current="@(v.ProductId == p.Id ? "true" : null)">@Html.Raw(ProductLook.Mark(p.Name, p.Index))@p.Name</a>
+        }
+    </nav>
+
+    <div class="mk-ts">
+        @foreach (var t in v.Tiles)
+        {
+            var name = t.Period == v.Period ? "Đang xem" : t.Period.To < v.Period.From ? "Kỳ trước" : "Kỳ sau";
+            var cur = t.Period == v.Period;
+            <a class="mk-t @(cur ? "on" : "")" href="@Model.Link(date: t.Period.From)" aria-current="@(cur ? "true" : null)">
+                <small>@name<span class="tag @(!t.HasData ? "" : t.Sold == 0 ? "warn" : t.Projected > 0 ? "info" : "")">@(!t.HasData ? "Chưa đủ dữ liệu" : t.Sold == 0 ? "Dự kiến" : t.Projected > 0 ? $"Đến hết {v.SoldThrough:dd/MM}" : "Đã bán")</span></small>
+                <span>@t.Period.Label</span>
+                @if (t.HasData)
+                {
+                    <b class="num">@IndexModel.Num(t.Sold > 0 ? t.Sold : t.Projected) <small>bao</small></b>
+                    @if (t.Yoy is { } y) {@MiniChart.Delta(y, t.Projected > 0 && t.Sold > 0 ? "cùng kỳ, tính đến cùng ngày" : "cùng kỳ")}
+                    @if (t.Projected > 0 && t.Sold > 0) {<em>Dự kiến cả kỳ <strong>@IndexModel.Num(t.Sold + t.Projected)</strong> bao</em>}
+                }
+                else
+                {
+                    <b class="muted">—</b>
+                }
+            </a>
+        }
+    </div>
+
+    <section class="card-b mk-cc">
+        <div class="mk-c1">
+            <nav class="mk-cr" aria-label="Đi ngược lên">
+                @foreach (var t in v.Trail) {<a href="@Model.Link(level: t.Level, date: t.From)">@(t.Level == MarketLevel.Years ? "Các năm" : t.Label)</a><span aria-hidden="true">›</span>}
+                <b>@v.Period.Label</b>
+            </nav>
+            <div class="mk-nv">
+                @if (v.Prev is { } pv) {<a class="btn btn-outline-primary btn-sm" href="@Model.Link(date: pv.From)" aria-label="Kỳ trước: @pv.Label">‹</a>}
+                <b aria-live="polite">@v.Period.Label</b>
+                @if (v.Next is { } nx) {<a class="btn btn-outline-primary btn-sm" href="@Model.Link(date: nx.From)" aria-label="Kỳ sau: @nx.Label">›</a>}
+            </div>
+        </div>
+        <div class="mk-c2">
+            <div>Xem theo
+                <nav class="seg" aria-label="Xem theo">
+                    @foreach (var l in levels) {<a href="@Model.Link(level: l)" aria-current="@(l == Model.Level ? "page" : null)">@MarketCalendar.Name(l)</a>}
+                </nav>
+            </div>
+            @if (v.Grains.Count > 1)
+            {
+                <div>Chia thành
+                    <nav class="seg" aria-label="Chia thành">
+                        @foreach (var g in v.Grains) {<a href="@Model.Link(grain: g)" aria-current="@(g == v.Grain ? "page" : null)">@MarketCalendar.Name(g)</a>}
+                    </nav>
+                </div>
+            }
+            @if (Model.Level == MarketLevel.Year && v.Grain is MarketLevel.Quarter or MarketLevel.Month)
+            {
+                <div>Kiểu
+                    <nav class="seg" aria-label="Kiểu biểu đồ">
+                        <a href="@Model.Link(view: "trai-dai")" aria-current="@(Model.Stack ? null : "page")">Trải dài</a>
+                        <a href="@Model.Link(view: "chong")" aria-current="@(Model.Stack ? "page" : null)">Chồng các năm</a>
+                    </nav>
+                </div>
+            }
+            <div class="mk-x">
+                @if (v.ProductId is null && v.Products.Count > 1 && !Model.Stack)
+                {
+                    <a class="btn btn-outline-primary btn-sm @(Model.Split ? "on" : "")" href="@Model.Link(split: !Model.Split)" aria-pressed="@(Model.Split ? "true" : "false")">Tách mặt hàng</a>
+                }
+                <a class="btn btn-outline-primary btn-sm" href="@Model.Link(excel: true)"><partial name="_Icon" model="@("dl")" />Excel</a>
+            </div>
+        </div>
+
+        @if (!v.HasData)
+        {
+            <p class="mk-note">Chưa đủ dữ liệu: khu vực và mặt hàng này chưa có số bán.</p>
+        }
+        else
+        {
+            @if (!v.ShortRangeReady) {<p class="mk-note">Chưa đủ dữ liệu để dự kiến: cần ít nhất 4 tuần số bán.</p>}
+            else if (!v.LongRangeReady && v.Period.To > shortEnd) {<p class="mk-note">Chưa đủ dữ liệu để dự kiến xa hơn 8 tuần (sau @shortEnd.ToString("dd/MM/yyyy")): cần ít nhất 52 tuần số bán.</p>}
+            @if (v.Accuracy.HasEnoughData)
+            {
+                <p class="muted small mb-2">Dự kiến 8 tuần qua lệch trung bình @v.Accuracy.Mape8w?.ToString("0.#", IndexModel.Vi)%@if (v.Accuracy.IsUnreliable) {<text> · <b class="text-danger">Kém tin cậy</b></text>}</p>
+            }
+            <div class="chart-box mk-cw"><canvas id="mk-chart" role="img" tabindex="0" aria-label="Biểu đồ số bao theo @MarketCalendar.Name(v.Grain).ToLowerInvariant(), @v.Period.Label. Bấm một cột để xem kỳ đó; bảng số ở dưới."></canvas></div>
+            <script type="application/json" id="mk-data">@Html.Raw(Model.ChartJson().Replace("<", "\\u003c"))</script>
+            <p class="olg muted small">
+                @if (Model.Stack) {<span>Mỗi đường là một năm, cùng tháng xếp chồng lên nhau.</span>}
+                else
+                {
+                    <span><i style="background:@(v.ProductId is { } pc ? v.Products.First(p => p.Id == pc).Color : "#2F55D4")"></i>Đã bán</span>
+                    <span><i class="mk-lg-pj"></i>Dự kiến, vạch dọc là khoảng có thể lệch</span>
+                    <span><i class="ds" style="color:#0F172A"></i>Cùng kỳ năm trước</span>
+                }
+            </p>
+            <details class="mk-tb">
+                <summary>Bảng số</summary>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th scope="col">Kỳ</th><th scope="col" class="text-end">Đã bán</th><th scope="col" class="text-end">Dự kiến</th><th scope="col" class="text-end">Khoảng dự kiến</th><th scope="col" class="text-end">Cùng kỳ năm trước</th><th scope="col" class="text-end">So cùng kỳ</th></tr></thead>
+                        <tbody>
+                            @foreach (var b in v.Buckets)
+                            {
+                                var y = IndexModel.Yoy(b);
+                                <tr>
+                                    <td>@if (b.CanOpen) {<a href="@Model.Link(level: b.Period.Level, date: b.Period.From)">@b.Period.Label</a>} else {@b.Period.Label}</td>
+                                    <td class="text-end num">@IndexModel.Num(b.Sold)</td>
+                                    <td class="text-end num">@(b.Projected > 0 ? IndexModel.Num(b.Projected) : "–")</td>
+                                    <td class="text-end num">@(b.Projected > 0 ? $"{IndexModel.Num(b.Low)} đến {IndexModel.Num(b.High)}" : "–")</td>
+                                    <td class="text-end num">@(b.LastYear is { } ly ? IndexModel.Num(ly) : "–")</td>
+                                    <td class="text-end num @IndexModel.Cls(y)">@IndexModel.Pct(y)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><th scope="row">Cộng</th><th scope="row" class="text-end num">@IndexModel.Num(v.Buckets.Sum(b => b.Sold))</th><th scope="row" class="text-end num">@IndexModel.Num(v.Buckets.Sum(b => b.Projected))</th><th scope="row"></th><th scope="row"></th><th scope="row"></th></tr></tfoot>
+                    </table>
+                </div>
+            </details>
+        }
+        <details class="mk-how">
+            <summary>Cách tính các số này</summary>
+            <p class="muted small mt-2 mb-0">Thanh phiên tháng tính cả phần bán hôm nay nên có thể cao hơn số đã bán ở trang này.</p>
+            <dl>
+                <dt>Đã bán</dt><dd>Cộng số bao trên phiếu đơn có bán, không tính phiếu đã hủy, cùng nguồn với Báo cáo và Số liệu ngày. Năm chưa dùng phần mềm lấy từ sổ cũ, chia đều cho các ngày làm việc trong tháng.</dd>
+                <dt>Cùng kỳ</dt><dd>Cùng ngày dương lịch của năm trước. Riêng tuần và ngày thì lùi đúng 52 tuần để trùng thứ. Các ô và bảng so kỳ đang bán đến cùng ngày.</dd>
+                <dt>Dự kiến</dt><dd>Tháng đang chạy giữ nhịp bán từ đầu tháng. 8 tuần tới theo dự báo hằng tuần. Xa hơn lấy mức bán hai tuần gần nhất nhân với mùa vụ các năm trước, gồm cả Tết; cần ít nhất 52 tuần số bán.</dd>
+                <dt>Khoảng lệch</dt><dd>Khoảng 6% cho tháng gần nhất, mỗi tháng xa hơn thêm 1%, tối đa 20%. Khi đã đo được sai số dự báo ít nhất 4 tuần thì dùng sai số đo được.</dd>
+                <dt>Tuần</dt><dd>Tuần bắt đầu thứ Hai. Tuần nằm vắt qua đầu tháng, quý, năm thì cắt làm hai phần, để các phần cộng lại đúng bằng kỳ lớn.</dd>
+            </dl>
+        </details>
+    </section>
+
+    @if (v.HasData)
+    {
+        <div class="mk-2">
+            <section class="card-b">
+                <h2>Mặt hàng nào bán nhiều</h2>
+                <p class="muted small">@periodText</p>
+                @foreach (var r in v.ProductRanks)
+                {
+                    <div class="mk-rk">
+                        <span>@Html.Raw(ProductLook.Mark(r.Name, r.ProductIndex, 22)) @r.Name</span>
+                        <span class="mk-bar"><i style="width:@W(r.Qty, maxRank)%;background:@r.Color"></i></span>
+                        <b class="num">@IndexModel.Num(r.Qty)</b>
+                        <span class="num">@r.Share.ToString("0.#", IndexModel.Vi)%</span>
+                        <em class="num @IndexModel.Cls(r.Yoy)">@IndexModel.Pct(r.Yoy)</em>
+                    </div>
+                }
+                @if (v.ProductRanks.Count == 0) {<p class="muted m-0">Kỳ này chưa có số bán.</p>}
+            </section>
+            @if (v.ChildTitle.Length > 0)
+            {
+                <section class="card-b">
+                    <h2>@v.ChildTitle</h2>
+                    <p class="muted small">@periodText</p>
+                    @foreach (var r in v.AreaRanks)
+                    {
+                        <a class="mk-rk" href="@Model.Link(area: r.Key)">
+                            <span>@r.Name</span>
+                            <span class="mk-bar"><i style="width:@W(r.Qty, maxArea)%"></i></span>
+                            <b class="num">@IndexModel.Num(r.Qty)</b>
+                            <span class="num">@r.Share.ToString("0.#", IndexModel.Vi)%</span>
+                            <em class="num @IndexModel.Cls(r.Yoy)">@IndexModel.Pct(r.Yoy)</em>
+                        </a>
+                    }
+                </section>
+            }
+        </div>
+
+        @if (v.AreaRanks.Count > 0 && v.Products.Count > 0)
+        {
+            <section class="card-b mb-3">
+                <div class="mk-h">
+                    <h2>Mặt hàng nào mạnh ở khu vực nào</h2>
+                    <nav class="seg" aria-label="Cách so">
+                        <a href="@Model.Link(matrix: "ty-trong")" aria-current="@(mx == "ty-trong" ? "page" : null)">Tỷ trọng</a>
+                        <a href="@Model.Link(matrix: "cung-ky")" aria-current="@(mx == "cung-ky" ? "page" : null)">So cùng kỳ</a>
+                        <a href="@Model.Link(matrix: "so-bao")" aria-current="@(mx == "so-bao" ? "page" : null)">Số bao</a>
+                    </nav>
+                </div>
+                <p class="muted small">@periodText. @(mx == "ty-trong" ? "Mỗi ô là phần của mặt hàng trong số bán của khu vực. Xanh là mạnh hơn mức chung, cam là yếu hơn, lệch dưới 4 điểm coi như bằng." : mx == "cung-ky" ? "Mỗi ô là tăng giảm so cùng kỳ. Xanh là tăng nhanh hơn mức chung, cam là chậm hơn, lệch dưới 4 điểm coi như bằng." : "Số bao đã bán.")</p>
+                <div class="table-responsive">
+                    <table class="table table-sm mk-mx">
+                        <thead><tr><th scope="col">Khu vực</th>@foreach (var p in v.Products) {<th scope="col" class="text-end">@Html.Raw(ProductLook.Mark(p.Name, p.Index, 18)) @p.Name</th>}</tr></thead>
+                        <tbody>
+                            @foreach (var r in v.AreaRanks)
+                            {
+                                <tr>
+                                    <th scope="row"><a href="@Model.Link(area: r.Key)">@r.Name</a></th>
+                                    @foreach (var p in v.Products)
+                                    {
+                                        var c = v.Matrix[(r.Key, p.Id)];
+                                        var t = mtot[p.Id];
+                                        if (mx == "ty-trong") {<td class="text-end num @Tone(c.Qty > 0 ? c.Share - t.Share : null)">@c.Share.ToString("0.#", IndexModel.Vi)%</td>}
+                                        else if (mx == "cung-ky") {<td class="text-end num @Tone(c.Yoy is { } cy && t.Yoy is { } ty ? cy - ty : null)">@IndexModel.Pct(c.Yoy)</td>}
+                                        else {<td class="text-end num">@IndexModel.Num(c.Qty)</td>}
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot><tr><th scope="row">Mức chung</th>@foreach (var p in v.Products) {<th scope="row" class="text-end num">@(mx == "ty-trong" ? mtot[p.Id].Share.ToString("0.#", IndexModel.Vi) + "%" : mx == "cung-ky" ? IndexModel.Pct(mtot[p.Id].Yoy) : IndexModel.Num(mtot[p.Id].Qty))</th>}</tr></tfoot>
+                    </table>
+                </div>
+            </section>
+        }
+
+        <section class="card-b">
+            <h2>Các tháng qua từng năm</h2>
+            <p class="muted small">Đơn vị @(thousand ? "nghìn bao" : "bao"). Ô càng đậm thì bán càng nhiều, ô viền đứt là có dự kiến. Bấm một ô để xem tháng đó.</p>
+            <div class="table-responsive">
+                <table class="mk-ht">
+                    <thead><tr><th scope="col">Năm</th>@for (var m = 1; m <= 12; m++) {<th scope="col">T@(m)</th>}<th scope="col">Cả năm</th></tr></thead>
+                    <tbody>
+                        @foreach (var yr in v.Heat.GroupBy(h => h.Year))
+                        {
+                            <tr>
+                                <th scope="row"><a href="@Model.Link(level: MarketLevel.Year, date: new DateOnly(yr.Key, 1, 1))">@yr.Key</a></th>
+                                @foreach (var h in yr.OrderBy(h => h.Month))
+                                {
+                                    var alpha = h.Value <= 0 ? 0 : 0.08 + 0.52 * h.Value / heatMax;
+                                    var val = thousand ? (h.Value / 1000).ToString("#,##0.0", IndexModel.Vi) : IndexModel.Num(h.Value);
+                                    <td class="@(h.Projected ? "mk-pj" : "")" style="background:rgba(28,63,148,@alpha.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))">
+                                        @if (h.Value > 0) {<a href="@Model.Link(level: MarketLevel.Month, date: new DateOnly(h.Year, h.Month, 1))" title="Tháng @h.Month/@h.Year: @IndexModel.Num(h.Value) bao@(h.Projected ? ", có dự kiến" : "")">@val</a>} else {<span class="muted">–</span>}
+                                    </td>
+                                }
+                                <td class="num"><b>@(thousand ? (yr.Sum(h => h.Value) / 1000).ToString("#,##0.0", IndexModel.Vi) : IndexModel.Num(yr.Sum(h => h.Value)))</b></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>

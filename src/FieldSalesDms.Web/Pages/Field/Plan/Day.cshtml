@@ -1,0 +1,51 @@
+@page "/field/ke-hoach/ngay"
+@model FieldSalesDms.Web.Pages.Field.Plan.DayModel
+@{
+    ViewData["Back"] = "/field/ke-hoach";
+    ViewData["BackText"] = "Kế hoạch tuần";
+    ViewData["Title"] = WeekMath.DayLabel(Model.Date);
+    ViewData["Sub"] = $"Kế hoạch tuần {WeekMath.IsoWeek(WeekMath.WeekStartOf(Model.Date))}";
+    var d = Model.Date.ToString("yyyy-MM-dd");
+}
+@if (Model.Done is { } done)
+{
+    <div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>
+}
+@if (!Model.Editable)
+{
+    @if (Model.Error is { } e) { <p class="f-err" role="alert">@e</p> }
+    <p class="f-card muted">Ngày đã qua hoặc là hôm nay, không sửa được nữa.</p>
+    <a class="btn btn-outline-primary f-big w-100" href="/field/ke-hoach?tuan=@Model.Week">Về kế hoạch tuần</a>
+}
+else
+{
+    <form method="post" action="/field/ke-hoach/ngay?handler=Save&d=@d" class="f-dayform">
+        @Html.AntiForgeryToken()
+        <fieldset class="f-seg">
+            <legend class="visually-hidden">Loại ngày</legend>
+            @foreach (var t in Enum.GetValues<PlanDayType>())
+            {
+                <label><input type="radio" name="type" value="@t" checked="@(Model.Type == t)" /><span>@Labels.Of(t)</span></label>
+            }
+        </fieldset>
+        <div class="f-communes">
+            <label class="f-lb" for="q">Xã/phường sẽ đến</label>
+            <input id="q" name="q" type="search" class="form-control f-search" placeholder="Tìm xã/phường, không cần gõ dấu" autocomplete="off"
+                   hx-get="/field/ke-hoach/ngay?handler=Communes&d=@d" hx-trigger="input changed delay:300ms, search" hx-include="closest form" hx-target="#communes" hx-swap="innerHTML" />
+            <div id="communes"><partial name="_CommuneList" model="Model.Communes" /></div>
+        </div>
+        @if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+        <div class="f-foot">
+            <a class="btn btn-outline-secondary f-back" href="/field/ke-hoach?tuan=@Model.Week" aria-label="Về kế hoạch tuần">‹</a>
+            <button class="btn btn-primary f-big">Lưu ngày</button>
+        </div>
+    </form>
+}
+@if (Model.Blocks.Count > 0)
+{
+    <h2 class="f-lb">Gợi ý điểm lâu chưa ghé</h2>
+    @foreach (var b in Model.Blocks)
+    {
+        <partial name="_OutletSuggestions" model="b" />
+    }
+}

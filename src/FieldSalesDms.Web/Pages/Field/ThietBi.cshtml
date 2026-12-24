@@ -1,0 +1,27 @@
+@page "/field/thiet-bi"
+@model FieldSalesDms.Web.Pages.Field.ThietBiModel
+@{
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = "Máy đang đăng nhập";
+}
+@if (TempData["Ok"] is string ok) {<div class="alert alert-success" role="status">@ok</div>}
+<p class="muted">Mất máy hoặc cho người khác mượn máy thì đăng xuất máy đó ở đây. Không dùng quá vài ngày cũng phải đăng nhập lại.</p>
+<ul class="f-list">
+    @foreach (var r in Model.Rows)
+    {
+        <li>
+            <div class="f-list-t">
+                <b>@r.Device</b>@if (r.Current) {<span class="badge text-bg-light ms-1">Máy này</span>}
+                <small>Đăng nhập @Model.Local(r.CreatedAtUtc).ToString("dd/MM HH:mm") · dùng gần nhất @Model.Local(r.LastSeenAtUtc).ToString("dd/MM HH:mm")</small>
+            </div>
+            @if (!r.Current)
+            {
+                <form method="post" asp-page-handler="Revoke" data-confirm="Đăng xuất @r.Device?">
+                    <input type="hidden" name="sessionId" value="@r.Id" />
+                    <button class="btn btn-outline-danger f-big">Đăng xuất</button>
+                </form>
+            }
+        </li>
+    }
+</ul>

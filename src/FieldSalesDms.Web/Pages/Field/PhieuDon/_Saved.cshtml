@@ -1,0 +1,66 @@
+@model FieldSalesDms.Web.Pages.Field.PhieuDon.FormModel.SavedView
+@using System.Globalization
+@{
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var inv = CultureInfo.InvariantCulture;
+    var d = Model.Day;
+    var route = Model.Route;
+    // Sơ đồ đường đi hôm nay: tọa độ các điểm đã ghé (và điểm tiếp theo) chiếu lên khung 260×150, không có bản đồ nền
+    var pts = route.Select(r => (r.Lat, r.Lng)).ToList();
+    if (Model.NextAt is { } na) pts.Add(na);
+    string? svgLabel = null;
+    Func<double, double, (double X, double Y)>? xy = null;
+    if (pts.Count >= 2)
+    {
+        var k = Math.Cos(pts.Average(p => p.Lat) * Math.PI / 180);
+        var (minX, maxX) = (pts.Min(p => p.Lng * k), pts.Max(p => p.Lng * k));
+        var (minY, maxY) = (pts.Min(p => p.Lat), pts.Max(p => p.Lat));
+        var scale = Math.Min(224 / Math.Max(maxX - minX, 1e-6), 114 / Math.Max(maxY - minY, 1e-6));
+        var (ox, oy) = (130 - (minX + maxX) / 2 * scale, 75 + (minY + maxY) / 2 * scale);
+        xy = (lat, lng) => (ox + lng * k * scale, oy - lat * scale);
+        svgLabel = $"Đường đi hôm nay qua {route.Count} điểm đã ghé" + (Model.Next is not null && Model.NextAt is not null ? $", tiếp theo {Model.Next.Name}" : "");
+    }
+    string P((double X, double Y) p) => $"{p.X.ToString("0.#", inv)} {p.Y.ToString("0.#", inv)}";
+}
+@if (xy is not null)
+{
+    <svg class="f-route" viewBox="0 0 260 150" role="img" aria-label="@svgLabel">
+        <rect width="260" height="150" rx="14" class="bg" />
+        @if (route.Count >= 2) { <path class="way" d="M@(string.Join("L", route.Select(r => P(xy(r.Lat, r.Lng)))))" /> }
+        @if (Model.NextAt is { } nxt && route.Count > 0) { <path class="togo" d="M@(P(xy(route[^1].Lat, route[^1].Lng)))L@(P(xy(nxt.Lat, nxt.Lng)))" /> }
+        @for (var i = 0; i < route.Count; i++)
+        {
+            var (x, y) = xy(route[i].Lat, route[i].Lng);
+            var cur = route[i].OutletId == Model.OutletId;
+            <circle cx="@x.ToString("0.#", inv)" cy="@y.ToString("0.#", inv)" r="@(cur ? "10" : "6.5")" class="@(route[i].Sold ? "sold" : "no") @(cur ? "cur" : "")" />
+        }
+        @if (Model.NextAt is { } n2)
+        {
+            var (x, y) = xy(n2.Lat, n2.Lng);
+            <circle cx="@x.ToString("0.#", inv)" cy="@y.ToString("0.#", inv)" r="7" class="next" />
+        }
+    </svg>
+}
+<section class="f-card f-mini f-done-sum">
+    <div class="f-mini-r"><span>Hôm nay đã ghé</span><b>@d.Visited.ToString("N0", vi) điểm, @d.SoldQty.ToString("N0", vi) bao</b></div>
+    <div class="f-mini-r"><span>Còn trên tay</span><b>@d.HeldQty.ToString("N0", vi) bao</b></div>
+</section>
+@if (Model.Next is { } next)
+{
+    <a class="f-next" href="/field/diem-ban/@next.OutletId">
+        <partial name="/Pages/Field/_OutletThumb.cshtml" model="next.PhotoId" />
+        <span><small>Điểm tiếp theo@(next.DistanceMeters is { } m ? ", " + FieldLinks.Distance(m) : "")</small><b>@next.Name</b></span>
+    </a>
+    <div class="f-done-acts">
+        <a class="btn btn-primary f-big w-100" href="/field/diem-ban/@next.OutletId">Đi điểm tiếp theo</a>
+        <a class="btn btn-outline-primary f-big w-100 mt-2" href="/field">Về Hôm nay</a>
+    </div>
+}
+else
+{
+    <p class="f-note">Hôm nay không còn điểm chưa ghé trong kế hoạch.</p>
+    <div class="f-done-acts">
+        <a class="btn btn-primary f-big w-100" href="/field">Về Hôm nay</a>
+        <a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/phieu-don">Lập phiếu điểm khác</a>
+    </div>
+}

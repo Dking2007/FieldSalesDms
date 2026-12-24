@@ -1,0 +1,5 @@
+@model (Guid? Id, string? Path, string Css)
+@* Ảnh mặt tiền: ảnh chụp trên điện thoại qua /photos (kiểm phạm vi), ảnh danh mục qua /uploads *@
+@if (Model.Id is { } id) {<img class="@Model.Css" src="/photos/@id" alt="Ảnh mặt tiền" loading="lazy" data-fallback="store" />}
+else if (Model.Path is { } p) {<img class="@Model.Css" src="/uploads/@p" alt="Ảnh mặt tiền" loading="lazy" data-fallback="store" />}
+else {<div class="@Model.Css noimg"><partial name="_Icon" model="@("store")" /><small>Chưa có ảnh</small></div>}

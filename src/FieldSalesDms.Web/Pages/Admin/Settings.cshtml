@@ -1,0 +1,18 @@
+@page "/admin/settings"
+@model FieldSalesDms.Web.Pages.Admin.SettingsModel
+@{ ViewData["Title"] = "Cấu hình"; ViewData["Sub"] = "Áp dụng ngay, có ghi nhật ký: ai sửa, lúc nào, giá trị cũ và mới, lý do."; }
+@section Tabs {<partial name="_SettingsNav" />}
+<div class="set-grid">
+@foreach (var (group, rows) in Model.Groups)
+{
+    <section class="card-t" aria-labelledby="g-@rows[0].S.Key">
+        <h2 id="g-@rows[0].S.Key" class="h6 px-3 pt-3 mb-2">@group@if (group == FieldSalesDms.Web.Data.Seed.DefaultSettings.Kpi) {<small class="muted fw-normal"> · chỉ Trưởng phòng sửa</small>}</h2>
+        <table class="table align-middle m-0 set-table">
+            <thead class="visually-hidden"><tr><th scope="col">Mục</th><th scope="col">Giá trị</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody>
+                @foreach (var r in rows) { <partial name="_SettingRow" model="r" /> }
+            </tbody>
+        </table>
+    </section>
+}
+</div>

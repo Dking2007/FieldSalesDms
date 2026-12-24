@@ -1,0 +1,43 @@
+@page "/admin/settings/report-templates"
+@model FieldSalesDms.Web.Pages.Admin.ReportTemplatesModel
+@{ ViewData["Title"] = "Mẫu báo cáo"; ViewData["Sub"] = "Chữ đầu trang, ô ký và cột tùy chọn của báo cáo theo mẫu giấy. Áp dụng ngay, có ghi nhật ký."; }
+@section Tabs {<partial name="_SettingsNav" />}
+<p class="muted small">Viết <b>{CompanyName}</b> để in tên công ty trong mục Cấu hình. Mỗi dòng một ý.</p>
+@foreach (var t in Model.Items)
+{
+    var id = "rt-" + t.Kind;
+    <section class="card-b mb-3" aria-labelledby="@id">
+        <h2 id="@id" class="h6">@ReportTemplateService.Title(t.Kind)</h2>
+        @if (Model.Saved == t.Kind) {<div class="alert alert-success py-2" role="status">Đã lưu, đã ghi nhật ký.</div>}
+        @if (Model.ErrorKind == t.Kind) {<div class="alert alert-danger py-2" role="alert">@Model.Error</div>}
+        <form method="post" asp-page-handler="Save" class="row g-2">
+            <input type="hidden" name="kind" value="@t.Kind" />
+            <div class="col-md-8"><label class="form-label small" for="@(id)-title">Tiêu đề</label><input id="@(id)-title" name="title" value="@t.Title" class="form-control form-control-sm" /></div>
+            <div class="col-md-4"><label class="form-label small" for="@(id)-or">Khổ giấy</label>
+                <select id="@(id)-or" name="orientation" class="form-select form-select-sm">
+                    <option value="portrait" selected="@(t.Orientation == "portrait")">Đứng</option>
+                    <option value="landscape" selected="@(t.Orientation == "landscape")">Ngang</option>
+                </select></div>
+            <div class="col-md-4"><label class="form-label small" for="@(id)-l">Đầu trang bên trái</label><textarea id="@(id)-l" name="left" rows="3" class="form-control form-control-sm">@string.Join("\n", t.LeftHeader)</textarea></div>
+            <div class="col-md-4"><label class="form-label small" for="@(id)-r">Đầu trang bên phải</label><textarea id="@(id)-r" name="right" rows="3" class="form-control form-control-sm">@string.Join("\n", t.RightHeader)</textarea></div>
+            <div class="col-md-4"><label class="form-label small" for="@(id)-s">Ô ký (tối đa 4)</label><textarea id="@(id)-s" name="signatures" rows="3" class="form-control form-control-sm">@string.Join("\n", t.Signatures)</textarea></div>
+            @if (t.Kind == "MonthlySales")
+            {
+                <div class="col-12 d-flex flex-wrap gap-3 small">
+                    <label><input type="checkbox" name="showVisitCount" value="true" checked="@t.ShowVisitCount" /> Cột số lần ghé</label>
+                    <label><input type="checkbox" name="showOffDays" value="true" checked="@t.ShowOffDays" /> Cột ngày nghỉ</label>
+                    <label><input type="checkbox" name="showAmount" value="true" checked="@t.ShowAmount" /> Cột thành tiền</label>
+                </div>
+            }
+            else
+            {
+                <input type="hidden" name="showAmount" value="@(t.ShowAmount ? "true" : "false")" />
+            }
+            <div class="col-md-8"><input name="reason" class="form-control form-control-sm" placeholder="Lý do sửa" aria-label="Lý do sửa" /></div>
+            <div class="col-md-4 d-flex gap-2 justify-content-end">
+                <button class="btn btn-sm btn-primary">Lưu</button>
+                <button class="btn btn-sm btn-link" formaction="?handler=Reset" data-confirm="Khôi phục mẫu mặc định cho báo cáo này?">Khôi phục mặc định</button>
+            </div>
+        </form>
+    </section>
+}

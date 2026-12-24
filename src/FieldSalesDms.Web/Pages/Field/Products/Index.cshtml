@@ -1,0 +1,33 @@
+@page "/field/san-pham"
+@model FieldSalesDms.Web.Pages.Field.Products.IndexModel
+@{
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = "Sản phẩm";
+    ViewData["Sub"] = "Đang bán, sản phẩm mới lên đầu";
+}
+@if (Model.Items.Count == 0)
+{
+    <p class="f-empty">Chưa có sản phẩm nào.</p>
+}
+<div class="f-products">
+    @for (var i = 0; i < Model.Items.Count; i++)
+    {
+        var p = Model.Items[i];
+        <article class="f-card f-prod @(p.IsNew ? "is-new" : "")">
+            <div class="f-prod-img">
+                @if (p.ImagePath is { } img) {<img src="/uploads/@img" alt="" loading="lazy" />}
+                else {@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Pack(p.Name, p.Id, 72))}
+            </div>
+            <div class="f-prod-main">
+                <div class="f-prod-head">
+                    <h2>@p.Name</h2>
+                    @if (p.IsNew) {<span class="f-new">MỚI</span>}
+                </div>
+                <p class="f-prod-price"><b>@p.Price.ToString("N0")đ</b> một @p.Unit@(p.DaysLeftAsNew is { } left ? $" · còn {left} ngày là sản phẩm mới" : "")</p>
+                @if (p.SellingPoints is { } sp) {<p class="f-prod-sell"><b>Khi chào hàng:</b> @sp</p>}
+                @if (p.Description is { } d) {<p class="f-prod-desc">@d</p>}
+            </div>
+        </article>
+    }
+</div>

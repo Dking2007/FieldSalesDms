@@ -1,0 +1,5 @@
+@model int
+@if (Model > 0)
+{
+    <a class="f-alert f-nt-strip" href="/field/thong-bao"><partial name="_Icon" model="@("bell")" /> Thông báo mới (@Model)</a>
+}

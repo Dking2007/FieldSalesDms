@@ -1,0 +1,13 @@
+# Báo bản vá thư viện hằng tuần (security.md). Dependabot chỉ mở PR; người giữ repo quyết định gộp.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

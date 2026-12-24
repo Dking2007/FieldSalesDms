@@ -1,0 +1,10 @@
+@model FieldSalesDms.Web.Domain.Announcement
+@inject IClock Clock
+<span class="f-nt-kind @(Model.RequireAck ? "must" : "")">@(Model.RequireAck ? "Bắt buộc đọc" : NoticeLabels.Type(Model.Type))</span>
+<h2 class="f-nt-title">@Model.Title</h2>
+@if (Model.ImagePath is { } img)
+{
+    <img class="f-nt-img" src="/uploads/@img" alt="" loading="lazy" />
+}
+<p class="f-nt-body">@Model.Body</p>
+<small class="muted">Đăng lúc @Clock.ToLocal(Model.PublishedAtUtc ?? Model.CreatedAtUtc).ToString("HH:mm dd/MM/yyyy")</small>

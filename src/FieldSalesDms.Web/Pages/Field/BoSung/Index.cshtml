@@ -1,0 +1,26 @@
+@page "/field/bo-sung"
+@model FieldSalesDms.Web.Pages.Field.BoSung.IndexModel
+@{
+    ViewData["Back"] = "/field";
+    ViewData["BackText"] = "Hôm nay";
+    ViewData["Title"] = "Cần bổ sung";
+    ViewData["Sub"] = Model.Rows.Count == 0 ? "Không có yêu cầu nào" : $"{Model.Rows.Count} yêu cầu";
+}
+@if (TempData["Ok"] is string ok) {<p class="f-closed" role="status"><partial name="_Icon" model="@("check")" /> @ok</p>}
+@if (Model.Rows.Count == 0)
+{
+    <section class="f-card"><p class="m-0">Hồ sơ của bạn đã đủ. Khi Bộ phận tổng hợp cần bổ sung gì, yêu cầu sẽ hiện ở đây.</p></section>
+}
+<div class="f-list">
+    @foreach (var r in Model.Rows)
+    {
+        var days = r.DueDate.DayNumber - Model.Today.DayNumber;
+        <a class="f-card f-sup @(r.IsOverdue ? "late" : "")" href="/field/bo-sung/@r.Id">
+            <span class="f-badge @(r.IsOverdue ? "" : "soft")">@(r.IsOverdue ? $"Quá hạn {-days} ngày" : days == 0 ? "Hạn hôm nay" : $"Hạn {r.DueDate:dd/MM}")</span>
+            <b>@r.Message</b>
+            <small class="muted">@r.Subject</small>
+            @if (r.Status == SupplementStatus.Returned) {<small class="text-danger">Trả lại: @r.ReturnNote</small>}
+            <span class="btn btn-primary f-big w-100 mt-2">Bổ sung ngay</span>
+        </a>
+    }
+</div>

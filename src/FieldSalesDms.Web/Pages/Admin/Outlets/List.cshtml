@@ -1,0 +1,54 @@
+@page "/admin/diem-ban/danh-sach"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.ListModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = "Danh sách điểm bán";
+    var f = Model.F;
+    ViewData["Sub"] = $"{Model.Funnel.Values.Sum():N0} điểm bán · giai đoạn và độ ổn định mua hàng tính lại mỗi đêm";
+    var today = Clock.BusinessDate(Clock.UtcNow);
+}
+@section Tabs {<partial name="_SubNav" model="Model.Tabs" />}
+@section Tools {<partial name="_ListSwitch" model="false" />}
+<div id="ol">
+    <partial name="_Funnel" model='(Model.Funnel, f.Stage, (Func<LifecycleStage?, string>)Model.StageUrl)' />
+    <form method="get" class="filters bar" hx-get="/admin/diem-ban/danh-sach" hx-target="#ol" hx-select="#ol" hx-swap="outerHTML" hx-push-url="true" hx-trigger="change, input from:#q delay:300ms">
+        @if (f.Stage is { } st) {<input type="hidden" name="Stage" value="@st" />}
+        <input id="q" type="search" name="Q" value="@f.Q" class="form-control" placeholder="Tìm tên, chủ, số điện thoại" aria-label="Tìm điểm bán" autocomplete="off" />
+        <select name="HealthBand" class="form-select" aria-label="Độ ổn định mua hàng"><option value="">Mọi độ ổn định</option>@for (var i = 2; i >= 0; i--) {<option value="@i" selected="@(f.HealthBand == i)">@OutletProfileService.HealthBandNames[i]</option>}</select>
+        <select name="Tier" class="form-select" aria-label="Hạng"><option value="">Mọi hạng</option>@foreach (var t in Enum.GetValues<OutletTier>().Reverse()) {<option value="@t" selected="@(f.Tier == t)">@Labels.Of(t)</option>}</select>
+        <select name="RepId" class="form-select" aria-label="Chuyên viên"><option value="">Mọi chuyên viên</option>@foreach (var r in Model.Reps) {<option value="@r.Id" selected="@(r.Id == f.RepId)">@r.FullName</option>}</select>
+        @if (Model.Areas.Count > 1) {<select name="SalesAreaId" class="form-select" aria-label="Khu vực"><option value="">Mọi khu vực</option>@foreach (var a in Model.Areas) {<option value="@a.Id" selected="@(a.Id == f.SalesAreaId)">@a.Name</option>}</select>}
+        <select name="Sort" class="form-select" aria-label="Xếp theo">
+            <option value="Revenue" selected="@(f.Sort == OutletSort.Revenue)">Doanh thu 90 ngày cao trước</option>
+            <option value="Health" selected="@(f.Sort == OutletSort.Health)">Độ ổn định thấp trước</option>
+            <option value="NextSale" selected="@(f.Sort == OutletSort.NextSale)">Hẹn mua sớm trước</option>
+            <option value="LastSale" selected="@(f.Sort == OutletSort.LastSale)">Mua gần đây trước</option>
+            <option value="Name" selected="@(f.Sort == OutletSort.Name)">Tên A–Z</option>
+        </select>
+    </form>
+    <div class="ol-wrap">
+        <div class="card-t">
+            <table class="table align-middle m-0 ol-table">
+                <thead><tr><th scope="col">Điểm bán</th><th scope="col">Giai đoạn</th><th scope="col">Độ ổn định</th><th scope="col">Hạng</th><th scope="col" class="text-end">Chu kỳ mua</th><th scope="col" class="text-end">Hẹn mua</th><th scope="col" class="text-end">Mua lần cuối</th><th scope="col">Chuyên viên</th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.Rows.Items)
+                {
+                    <tr class="ol-row" tabindex="0" hx-get="/admin/diem-ban/danh-sach?handler=Peek&id=@o.Id" hx-target="#peek" hx-trigger="click" data-enter-click>
+                        <td><a href="/admin/diem-ban/@o.Id"><b>@o.Name</b></a><small class="muted d-block">@o.Commune@(o.IsVerified ? "" : " · chưa xác minh")</small></td>
+                        <td><partial name="_Stage" model="o.Stage" /></td>
+                        <td><partial name="_Health" model="o.Health" /></td>
+                        <td><partial name="_Tier" model="o.Tier" /></td>
+                        <td class="text-end num">@(o.CycleDays is { } c ? c + " ngày" : "—")</td>
+                        <td class="num">@if (o.NextExpectedSale is { } n) { if (n < today) {<span class="late">Trễ @(today.DayNumber - n.DayNumber) ngày</span>} else {@n.ToString("dd/MM")} } else {<span class="muted">—</span>}</td>
+                        <td class="num">@(o.LastSaleAtUtc is { } ls ? Clock.ToLocal(ls).ToString("dd/MM/yyyy") : "Chưa mua")</td>
+                        <td>@(o.RepName ?? "Chưa giao")</td>
+                    </tr>
+                }
+                @if (Model.Rows.Total == 0) {<tr><td colspan="8" class="empty">Không có điểm bán nào khớp. Thử bỏ bớt điều kiện lọc.</td></tr>}
+                </tbody>
+            </table>
+        </div>
+        <aside id="peek" class="card-b ol-peek" aria-live="polite" hx-get="@(Model.Rows.Items.Count > 0 ? "/admin/diem-ban/danh-sach?handler=Peek&id=" + Model.Rows.Items[0].Id : null)" hx-trigger="load"><p class="muted m-0">Bấm một dòng để xem nhanh điểm bán.</p></aside>
+    </div>
+    <partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "điểm bán")' />
+</div>

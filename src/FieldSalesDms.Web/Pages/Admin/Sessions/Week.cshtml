@@ -1,0 +1,32 @@
+@page "/admin/phien-thang/{year:int}/{month:int}/tuan/{week:int}"
+@model FieldSalesDms.Web.Pages.Admin.Sessions.WeekModel
+@{
+    var v = Model.View;
+    ViewData["Title"] = $"Tuần {v.Week}, phiên tháng {Model.Month}/{Model.Year}";
+    ViewData["Sub"] = $"{v.From:dd/MM} – {v.To:dd/MM}";
+    ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Phiên tháng", "/admin/phien-thang"), (SessionLabels.Title(Model.Year, Model.Month), $"/admin/phien-thang/{Model.Year}/{Model.Month}") };
+    string[] dow = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+}
+<div class="ses-wrap">
+    <partial name="_SessionTree" model="Model.Tree" />
+    <div class="ses-main">
+        <section class="card-b">
+            <div class="table-responsive"><table class="table align-middle m-0 st-table">
+                <thead><tr><th scope="col">Ngày</th><th scope="col" class="num">Phiếu đơn</th><th scope="col" class="num">Sản lượng</th><th scope="col" class="num">Phiếu nhận</th><th scope="col" class="num">Bao nhận</th><th scope="col" class="num">Đã chốt ngày</th></tr></thead>
+                <tbody>
+                    @foreach (var d in v.Days)
+                    {
+                        <tr data-day="@d.Date.ToString("yyyy-MM-dd")">
+                            <td>@dow[(int)d.Date.DayOfWeek] @d.Date.ToString("dd/MM")</td>
+                            <td class="num">@d.Visits.ToString("N0")</td><td class="num">@d.Quantity.ToString("N0")</td>
+                            <td class="num">@d.Receipts.ToString("N0")</td><td class="num">@d.ReceivedQty.ToString("N0")</td>
+                            <td class="num">@d.RepsClosed/@d.RepsActive</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><th scope="row">Cộng</th><th scope="row" class="num">@v.Days.Sum(d => d.Visits).ToString("N0")</th><th scope="row" class="num">@v.Days.Sum(d => d.Quantity).ToString("N0")</th>
+                    <th scope="row" class="num">@v.Days.Sum(d => d.Receipts).ToString("N0")</th><th scope="row" class="num">@v.Days.Sum(d => d.ReceivedQty).ToString("N0")</th><th scope="row"></th></tr></tfoot>
+            </table></div>
+        </section>
+    </div>
+</div>

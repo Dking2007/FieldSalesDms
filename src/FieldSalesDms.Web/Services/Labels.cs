@@ -1,0 +1,72 @@
+using FieldSalesDms.Web.Domain;
+
+namespace FieldSalesDms.Web.Services;
+
+/// <summary>Chữ hiện trên giao diện cho các giá trị enum (docs/glossary.md). Một chỗ duy nhất, nhật ký cũng dùng.</summary>
+public static class Labels
+{
+    private static readonly Dictionary<Enum, string> Text = new()
+    {
+        [AccountStatus.PendingHandover] = "Chờ bàn giao",
+        [AccountStatus.Active] = "Đang dùng",
+        [AccountStatus.Locked] = "Tạm khóa",
+        [AccountStatus.Offboarding] = "Đang bàn giao để nghỉ",
+        [AccountStatus.Left] = "Đã nghỉ",
+        [AreaRole.Primary] = "Chính",
+        [AreaRole.Secondary] = "Phụ",
+        [CustomFieldType.Text] = "Gõ chữ",
+        [CustomFieldType.Number] = "Nhập số",
+        [CustomFieldType.Date] = "Chọn ngày",
+        [CustomFieldType.Select] = "Chọn một",
+        [CustomFieldType.Bool] = "Có hoặc Không",
+        [OutletType.Wholesaler2] = "Đại lý cấp 2",
+        [OutletType.Grocery] = "Tạp hóa",
+        [OutletType.Store] = "Cửa hàng",
+        [LifecycleStage.Prospect] = "Tiềm năng",
+        [LifecycleStage.New] = "Mới",
+        [LifecycleStage.Active] = "Đang mua",
+        [LifecycleStage.AtRisk] = "Có nguy cơ",
+        [LifecycleStage.Dormant] = "Ngủ đông",
+        [LifecycleStage.Lost] = "Mất",
+        [LifecycleStage.Closed] = "Đóng cửa",
+        [LifecycleStage.Archived] = "Lưu trữ",
+        [OutletTier.None] = "Chưa có hạng",
+        [OutletTier.Bronze] = "Đồng",
+        [OutletTier.Silver] = "Bạc",
+        [OutletTier.Gold] = "Vàng",
+        [OutletTier.Diamond] = "Kim cương",
+        [Regularity.Regular] = "Đều",
+        [Regularity.Irregular] = "Thất thường",
+        [Regularity.Random] = "Ngẫu nhiên",
+        [DistributorStatus.Registering] = "Đang đăng ký",
+        [DistributorStatus.Active] = "Đang hoạt động",
+        [DistributorStatus.Suspended] = "Tạm ngừng",
+        [DistributorStatus.Stopped] = "Đã ngừng",
+        [ImportRowStatus.Ok] = "Đúng",
+        [ImportRowStatus.AutoFixed] = "Đã tự sửa",
+        [ImportRowStatus.PossibleDuplicate] = "Có thể trùng",
+        [ImportRowStatus.NeedsReview] = "Cần xem",
+        [ImportRowStatus.Error] = "Lỗi",
+        [ProductStatus.Draft] = "Sắp ra mắt",
+        [ProductStatus.New] = "Mới",
+        [ProductStatus.Regular] = "Đang bán",
+        [ProductStatus.StopReceiving] = "Ngừng nhận",
+        [ProductStatus.Discontinued] = "Ngừng bán",
+        [ReceiptCheckStatus.Pending] = "Chờ kiểm tra",
+        [ReceiptCheckStatus.Checked] = "Đạt",
+        [ReceiptCheckStatus.NeedsSupplement] = "Cần bổ sung",
+        [AdjustmentReason.ReturnToDistributor] = "Trả nhà phân phối",
+        [AdjustmentReason.Damaged] = "Hàng hỏng",
+        [AdjustmentReason.CountCorrection] = "Lệch kiểm kê",
+        [AdjustmentReason.Other] = "Khác",
+        [StockLevel.Low] = "Hàng sắp hết",
+        [StockLevel.High] = "Hàng đang thừa",
+        [PlanDayType.Field] = "Đi bán",
+        [PlanDayType.Restock] = "Nhận hàng",
+        [PlanDayType.Off] = "Nghỉ",
+        [PlanStatus.Draft] = "Chưa trình",
+        [PlanStatus.Submitted] = "Đã trình",
+    };
+
+    public static string Of(Enum value) => Text.GetValueOrDefault(value, "");
+}

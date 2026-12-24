@@ -1,0 +1,21 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@inject CspNonce Nonce
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml" />
+@* Tải sẵn phông để chữ không nhảy khi trang vừa mở *@
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-vietnamese-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="/lib/be-vietnam-pro/files/be-vietnam-pro-vietnamese-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="~/lib/be-vietnam-pro/400.css" />
+<link rel="stylesheet" href="~/lib/be-vietnam-pro/600.css" />
+<link rel="stylesheet" href="~/lib/be-vietnam-pro/700.css" />
+<link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/ui.css" asp-append-version="true" />
+<meta name="xsrf" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+@* htmx không chèn thẻ <style>, không dùng eval (CSP); thẻ script htmx tự tạo mang nonce của trang *@
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"inlineScriptNonce":"@Nonce.Value"}' />

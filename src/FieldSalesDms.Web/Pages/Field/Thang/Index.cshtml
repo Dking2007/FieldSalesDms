@@ -1,0 +1,36 @@
+@page "/field/thang"
+@model FieldSalesDms.Web.Pages.Field.Thang.IndexModel
+@{
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = "Tháng đã chốt";
+}
+<h1 class="h5 mb-2">Tháng đã chốt sổ</h1>
+@if (Model.Months.Count == 0) {<p class="muted">Chưa có tháng nào chốt sổ.</p>}
+else
+{
+    <div class="chips mb-3" aria-label="Chọn tháng">
+        @foreach (var m in Model.Months)
+        {
+            var key = $"{m.Year:0000}-{m.Month:00}";
+            <a class="chip @(Model.Selected?.Key.ToString() == key ? "on" : "")" href="?thang=@key">@m.Month.ToString("00")/@m.Year</a>
+        }
+    </div>
+}
+@if (Model.Selected is { } c)
+{
+    var r = c.Row;
+    <section class="f-card mb-3" aria-label="Số liệu lúc chốt">
+        <p class="f-lb mb-1">@c.Key.Label · số liệu lúc chốt sổ</p>
+        <div class="f-count"><b class="num">@r.Quantity.ToString("N0")</b> bao · <b class="num">@r.Revenue.ToString("N0")</b> đ</div>
+        <p class="mb-0">@r.Visits phiếu đơn · @r.DaysWorked ngày làm việc · @c.AreasVisited xã · @r.NewOutlets điểm bán mới</p>
+    </section>
+    <section class="f-card" aria-label="Chứng từ">
+        <p class="f-lb mb-1">Chứng từ của tháng</p>
+        @if (c.Documents.Count == 0) {<p class="muted m-0">Chưa có chứng từ cuối tháng.</p>}
+        @foreach (var d in c.Documents)
+        {
+            <p class="mb-2">@if (d.Url is { } u) {<a href="@u">@d.Title</a>} else {<b>@d.Title</b>}<br /><span class="muted">@d.Detail</span></p>
+        }
+    </section>
+}

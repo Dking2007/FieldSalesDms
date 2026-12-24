@@ -1,0 +1,35 @@
+@model FieldSalesDms.Web.Pages.Admin.Products.IndexModel
+@{ var chance = Model.Prospects is { Reliable: true } pr ? pr.Chance : null; }
+<section class="card-b" id="missing" hx-boost="true" hx-target="#missing" hx-select="#missing" hx-swap="outerHTML">
+    <h2>Điểm bán chưa có @Model.Overview.Focus!.Card.Name</h2>
+    @if (chance is null) {<p class="muted">Doanh thu 90 ngày cao trước.</p>}
+    else {<p class="muted">Điểm dễ lấy thêm đứng trước, ước từ các điểm cùng loại, cùng xã và lấy số mặt hàng tương tự. Thử lại trên số đã có: cứ 100 cặp điểm thì xếp đúng khoảng @Model.Prospects!.Accuracy cặp.</p>}
+    @if (Model.AllBranches || Model.Branches.Count > 1)
+    {
+        <partial name="_BranchFilter" model='new BranchChips(Model.Branches.Select(b => (b.Id, b.Name)).ToList(), Model.BranchId)' />
+    }
+    @if (Model.Missing!.Total == 0)
+    {
+        <p>Mọi điểm bán đã có sản phẩm này.</p>
+    }
+    else
+    {
+        <table class="table table-sm align-middle">
+            <thead><tr><th scope="col">Điểm bán</th><th scope="col">Xã</th><th scope="col">Chuyên viên</th><th scope="col">Giai đoạn</th>@if (chance is not null) {<th scope="col">Khả năng lấy</th>}<th scope="col" class="text-end">Doanh thu 90 ngày</th></tr></thead>
+            <tbody>
+                @foreach (var o in Model.Missing.Items)
+                {
+                    <tr>
+                        <td><a href="/admin/outlets/@o.Id" hx-boost="false">@o.Name</a> <small class="muted">@o.Code</small></td>
+                        <td>@o.Commune</td>
+                        <td>@(o.RepName ?? CoverageService.Unassigned)</td>
+                        <td>@Labels.Of(o.Stage)</td>
+                        @if (chance is not null) {var ch = (int)Math.Round(100 * chance.GetValueOrDefault(o.Id)); <td><span class="mtr"><b class="num">@ch%</b><span class="mtr-b plain"><i style="width:@ch%"></i></span></span></td>}
+                        <td class="text-end num">@o.Revenue90d.ToString("N0")đ</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <partial name="_Pager" model='(Model.Missing.Page, Model.Missing.Pages, Model.Missing.Total, "điểm chưa có")' />
+    }
+</section>

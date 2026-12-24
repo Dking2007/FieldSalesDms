@@ -1,0 +1,4 @@
+@model LedgerFigures
+@if (Model.Gap) {<span class="tag bad">Số lệch</span>}
+@if (Model.OverStock) {<span class="tag warn">Hàng đọng ở nhà phân phối</span>}
+@if (Model.ReportLate) {<span class="tag warn">Chưa báo bán ra</span>}

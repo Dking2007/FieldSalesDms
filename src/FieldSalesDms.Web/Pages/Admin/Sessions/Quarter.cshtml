@@ -1,0 +1,16 @@
+@page "/admin/phien-thang/{year:int}/q{quarter:int}"
+@model FieldSalesDms.Web.Pages.Admin.Sessions.QuarterModel
+@{
+    ViewData["Title"] = $"Phiên tháng quý {Model.Quarter}/{Model.Year}";
+    ViewData["Sub"] = "Từng tháng so cùng kỳ năm trước";
+    ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Phiên tháng", "/admin/phien-thang"), ($"Năm {Model.Year}", $"/admin/phien-thang/{Model.Year}") };
+}
+@section Scripts {
+    <script src="~/lib/chartjs/dist/chart.umd.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-theme.js" asp-append-version="true"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}
+<div class="ses-wrap">
+    <partial name="_SessionTree" model="Model.Tree" />
+    <div class="ses-main"><partial name="_SessionPeriod" model="Model.View" /></div>
+</div>

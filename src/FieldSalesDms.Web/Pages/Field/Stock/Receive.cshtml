@@ -1,0 +1,145 @@
+@page "/field/hang/nhap-hang"
+@model FieldSalesDms.Web.Pages.Field.Stock.ReceiveModel
+@{
+    ViewData["Back"] = "/field/hang";
+    ViewData["BackText"] = "Hàng";
+    ViewData["Title"] = "Phiếu nhận hàng";
+    ViewData["Sub"] = Model.Step switch { 1 => "Bước 1: chọn nơi lấy hàng", 2 => "Bước 2: chụp phiếu xuất", _ => "Bước 3: kiểm loại và số bao" };
+    string[] steps = ["Nơi lấy hàng", "Ảnh phiếu", "Số bao"];
+    var carried = Model.Lines.Where(l => l.Quantity > 0).ToList();
+}
+<ol class="f-steps">
+    @for (var i = 1; i <= steps.Length; i++)
+    {
+        <li class="@(i < Model.Step ? "ok" : i == Model.Step ? "on" : "")" aria-current="@(i == Model.Step ? "step" : null)"><i>@i</i>@steps[i - 1]</li>
+    }
+</ol>
+
+<form method="post" asp-page="/Field/Stock/Receive" class="f-receive">
+    <input type="hidden" name="ClientId" value="@Model.ClientId" />
+    <input type="hidden" name="GoiY" value="@(Model.GoiY ? "true" : "false")" />
+    <input type="hidden" name="Lat" value="@Model.Lat" />
+    <input type="hidden" name="Lng" value="@Model.Lng" />
+    @if (Model.Step != 1)
+    {
+        <input type="hidden" name="DistributorId" value="@Model.DistributorId" />
+        <input type="hidden" name="WarehouseId" value="@Model.WarehouseId" />
+    }
+    @if (Model.Step != 2 && Model.PhotoId is not null)
+    {
+        <input type="hidden" name="PhotoId" value="@Model.PhotoId" />
+    }
+    @if (Model.Step != 3)
+    {
+        @for (var i = 0; i < carried.Count; i++)
+        {
+            <input type="hidden" name="Lines[@i].ProductId" value="@carried[i].ProductId" />
+            <input type="hidden" name="Lines[@i].Quantity" value="@carried[i].Quantity" />
+        }
+        <input type="hidden" name="DocumentNo" value="@Model.DocumentNo" />
+        <input type="hidden" name="Note" value="@Model.Note" />
+    }
+    @if (Model.Error("") is { } general)
+    {
+        <p class="f-err" role="alert">@general</p>
+    }
+
+    @if (Model.Step == 1)
+    {
+        @* Lấy vị trí một lần; chưa có vị trí thì mở lại trang để máy chủ chọn sẵn nơi gần nhất (BR-194) *@
+        if (string.IsNullOrEmpty(Model.Lat)) { <span hidden data-geo-once data-geo-reload></span> } else { <span hidden data-geo-once></span> }
+        <h2 class="f-lb">Nhà phân phối</h2>
+        @if (Model.Distributors.Count == 0)
+        {
+            <p class="f-card muted">Tỉnh của bạn chưa có nhà phân phối nào đang hoạt động. Báo Giám sát để thêm.</p>
+        }
+        @foreach (var d in Model.Distributors)
+        {
+            <label class="f-dist">
+                <input type="radio" name="DistributorId" value="@d.Id" checked="@(d.Id == Model.DistributorId)" />
+                <span><partial name="_Icon" model="@("truck")" /><span><b>@d.Name</b><small>@(d.Warehouses.Count) kho@(Model.DistanceText(d) is { } far ? ", " + far : "")</small></span></span>
+            </label>
+        }
+        @if (Model.Error("DistributorId") is { } de) { <p class="f-err">@de</p> }
+
+        @if (Model.Distributors.Count > 0)
+        {
+            <h2 class="f-lb">Lấy ở kho nào</h2>
+            @foreach (var d in Model.Distributors)
+            {
+                <div class="f-wh" data-wh-of="@d.Id" hidden="@(Model.DistributorId is not null && d.Id != Model.DistributorId)">
+                    @if (Model.DistributorId is null) { <small class="muted">@d.Name</small> }
+                    @foreach (var w in d.Warehouses)
+                    {
+                        <label class="f-dist kho">
+                            <input type="radio" name="WarehouseId" value="@w.Id" checked="@(w.Id == Model.WarehouseId)" />
+                            <span><partial name="_Icon" model="@("box")" /><span><b>@w.Name</b><small>@(Model.DistanceText(w.Lat, w.Lng) ?? w.Address)</small></span></span>
+                        </label>
+                    }
+                </div>
+            }
+            @if (Model.Error("WarehouseId") is { } we) { <p class="f-err">@we</p> }
+        }
+        <div class="f-foot">
+            <button class="btn btn-primary f-big" asp-page-handler="Photo">Tiếp tục, chụp phiếu xuất</button>
+        </div>
+    }
+    else
+    {
+        <div class="f-src"><partial name="_Icon" model="@("truck")" /><span><b>@Model.Chosen?.Name</b><small>@Model.ChosenWarehouse?.Name</small></span></div>
+    }
+
+    @if (Model.Step == 2)
+    {
+        <input type="hidden" id="PhotoId" name="PhotoId" value="@Model.PhotoId" />
+        <label class="f-photo">
+            <input type="file" accept="image/jpeg,image/png" capture="environment" data-photo="ReceiptDocument" data-target="#PhotoId" data-preview="#PhotoPreview" hidden />
+            <img id="PhotoPreview" src="@(Model.PhotoId is { } pid ? $"/photos/{pid}" : null)" hidden="@(Model.PhotoId is null)" alt="Ảnh phiếu xuất vừa chụp" />
+            <span class="f-photo-cta"><partial name="_Icon" model="@("camera")" /><b>@(Model.PhotoId is null ? "Chụp phiếu xuất của nhà phân phối" : "Chụp lại")</b><small>Bắt buộc. Đưa cả tờ phiếu vào khung, đủ sáng.</small></span>
+        </label>
+        @if (Model.Error("PhotoId") is { } pe) { <p class="f-err">@pe</p> }
+        <div class="f-foot">
+            <button class="btn btn-outline-primary f-big" asp-page-handler="Back" name="to" value="1">Đổi nơi lấy hàng</button>
+            <button class="btn btn-primary f-big" asp-page-handler="Lines" data-need-photo>Tiếp tục, nhập số bao</button>
+        </div>
+    }
+
+    @if (Model.Step == 3)
+    {
+        @if (Model.RestockNote is not null) { <p class="f-note">@Model.RestockNote</p> }
+        <div class="f-chips" role="group" aria-label="Cộng nhanh vào sản phẩm đang chọn">
+            @foreach (var c in Model.Chips) { <button type="button" data-chip="@c">+@c</button> }
+        </div>
+        @for (var i = 0; i < Model.Products.Count; i++)
+        {
+            var p = Model.Products[i];
+            var q = Model.QuantityOf(p.Id);
+            <div class="f-prod" data-prod>
+                <input type="hidden" name="Lines[@i].ProductId" value="@p.Id" />
+                @if (p.ImagePath is not null) { <img src="/uploads/@p.ImagePath" alt="" width="40" height="40" loading="lazy" /> }
+                else { <partial name="/Pages/Field/_ProductMark.cshtml" model="(p.Name, p.Id)" /> }
+                <span class="f-prod-name"><b>@p.Name</b><small>Đang có @p.OnHand.ToString("N0")</small></span>
+                <span class="f-step">
+                    <button type="button" data-add="-1" aria-label="Bớt một bao @p.Name">−</button>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" name="Lines[@i].Quantity" value="@(q > 0 ? q : null)" placeholder="0" aria-label="Số bao @p.Name" />
+                    <button type="button" data-add="1" aria-label="Thêm một bao @p.Name">+</button>
+                </span>
+            </div>
+        }
+        @if (Model.Error("Lines") is { } le) { <p class="f-err">@le</p> }
+        <label class="form-label mt-3" for="DocumentNo">Số chứng từ <span class="muted">(không bắt buộc)</span></label>
+        <input class="form-control form-control-lg" id="DocumentNo" name="DocumentNo" value="@Model.DocumentNo" maxlength="40" autocomplete="off" />
+        <div class="f-foot">
+            @* Lưu đứng đầu để phím Enter gửi Lưu, không phải Quay lại; thứ tự hiện do CSS *@
+            <button class="btn btn-primary f-big" data-save disabled="@(Model.Total == 0)">Lưu</button>
+            <span class="f-sum">Tổng nhận <b class="num" data-total>@Model.Total.ToString("N0")</b> bao</span>
+            <button class="btn btn-outline-primary f-back" asp-page-handler="Back" name="to" value="2" aria-label="Quay lại ảnh phiếu">‹</button>
+        </div>
+    }
+</form>
+
+@section Scripts {
+    <script src="~/js/receive.js" asp-append-version="true"></script>
+    @if (Model.Step == 1) { <script src="~/js/geo-once.js" asp-append-version="true"></script> }
+    @if (Model.Step == 2) { <script src="~/js/photo.js" asp-append-version="true"></script> }
+}

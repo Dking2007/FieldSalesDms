@@ -1,0 +1,136 @@
+@page "/admin/hang-hoa/chuoi-hang"
+@model FieldSalesDms.Web.Pages.Admin.Goods.ChainModel
+@using FieldSalesDms.Web.Pages.Admin.Goods
+@{
+    ViewData["Title"] = "Chuỗi hàng";
+    var c = Model.Summary;
+    var placeName = Model.ProvinceId is { } pid ? Model.Provinces.First(p => p.Id == pid).Name : "Toàn phòng";
+    ViewData["Sub"] = $"{placeName}: công ty xuất {ChainModel.N(c.CompanyShipped)} bao, chuyên viên bán tới điểm bán {ChainModel.N(c.RepSold)} bao. Nhà phân phối còn giữ {ChainModel.N(c.DistributorStock)} bao, chuyên viên còn {ChainModel.N(c.RepOnHand)} bao trên tay.";
+    (string Label, string Color, string Who, long Value)[] tiers =
+    [
+        ("Công ty xuất", "#0E2148", "cho nhà phân phối", c.CompanyShipped),
+        ("Nhà phân phối bán ra", "#2A55BD", "theo báo cáo nhà phân phối", c.DistributorSold),
+        ("Chuyên viên nhập", "#0F8F7E", "từ phiếu nhận hàng", c.RepReceived),
+        ("Chuyên viên bán", "#C2410C", "từ phiếu đơn", c.RepSold),
+    ];
+    var max = Math.Max(1, tiers.Max(t => t.Value));
+    var traceQuery = $"?tu={Model.From:yyyy-MM-dd}&den={Model.To:yyyy-MM-dd}" + (Model.ProvinceId is { } tp ? "&tinh=" + tp : "") + (Model.ProductId is { } ts ? "&sp=" + ts : "");
+    var soldDays = Model.To.DayNumber - Model.From.DayNumber + 1;
+}
+@section Tabs {<partial name="_GoodsTabs" model='("chuoi-hang", Model.CanTrace)' />}
+
+@section Tools {
+    <nav class="period" aria-label="Kỳ xem">
+        @foreach (var (k, t) in new[] { ("thang", "Tháng"), ("quy", "Quý"), ("nam", "Năm") }) {<a href="@Model.Query(k)" aria-current="@(Model.PeriodKey == k ? "true" : null)">@t</a>}
+    </nav>
+    @if (Model.CanTrace) {<a class="btn btn-primary" href="/admin/hang-hoa/truy-xuat@(traceQuery)"><partial name="_Icon" model="@("route")" /> Xem từng phiếu</a>}<a class="btn btn-outline-primary" href="/admin/bao-cao/tuy-chon?tu=@Model.From.ToString("yyyy-MM-dd")&den=@Model.To.ToString("yyyy-MM-dd")"><partial name="_Icon" model="@("dl")" /> Báo cáo tùy chọn</a>
+}
+<partial name="_BranchFilter" model='new BranchChips(Model.Provinces, Model.ProvinceId, "tinh", "Tất cả tỉnh", "Chọn tỉnh")' />
+<details class="ch-more" open="@(Model.Error is not null || Model.ProductId is not null || Model.PeriodKey is not ("thang" or "quy" or "nam"))">
+    <summary>Chọn ngày, sản phẩm</summary>
+    <form method="get" class="filters ch-form" aria-label="Lọc chuỗi hàng">
+        <label>Từ ngày <input type="date" name="tu" class="form-control" value="@Model.From.ToString("yyyy-MM-dd")" /></label>
+        <label>Đến ngày <input type="date" name="den" class="form-control" value="@Model.To.ToString("yyyy-MM-dd")" /></label>
+        <label>Sản phẩm
+            <select name="sp" class="form-select">
+                <option value="">Tất cả sản phẩm</option>
+                @foreach (var p in Model.Products) {<option value="@p.Id" selected="@(Model.ProductId == p.Id)">@p.Name</option>}
+            </select>
+        </label>
+        @if (Model.ProvinceId is { } fp) {<input type="hidden" name="tinh" value="@fp" />}
+        <button class="btn btn-outline-primary">Xem</button>
+        @if (Model.Error is { } err) {<p class="text-danger small w-100 m-0" role="alert">@err</p>}
+    </form>
+</details>
+
+<section class="card-b">
+    <h2>Công ty → nhà phân phối → chuyên viên → điểm bán</h2>
+    <p class="muted">Từ @Model.From.ToString("dd/MM/yyyy") đến @Model.To.ToString("dd/MM/yyyy"), @Model.AsOfText. Mỗi cột là số bao đi qua tầng đó, cộng từ chứng từ. Giữa hai tầng là phần còn giữ lại hoặc đi kênh khác.</p>
+    <div class="ch-tiers">
+        @foreach (var t in tiers)
+        {
+            <div class="ch-tier"><span class="ch-dot" style="background:@t.Color"></span><span>@t.Label</span><b class="num">@ChainModel.N(t.Value)<small> bao</small></b><small class="muted">@t.Who</small></div>
+        }
+    </div>
+    <svg class="ch-funnel" viewBox="0 0 800 150" width="100%" height="150" preserveAspectRatio="none" role="img" aria-label="Số bao qua bốn tầng của chuỗi hàng">
+        @for (var i = 0; i < tiers.Length; i++)
+        {
+            var h = Math.Max(4, tiers[i].Value * 140.0 / max);
+            var x = i * 200 + 8;
+            if (i < tiers.Length - 1)
+            {
+                var h2 = Math.Max(4, tiers[i + 1].Value * 140.0 / max);
+                <polygon points="@ChainModel.Inv(x + 110),@ChainModel.Inv(150 - h) @ChainModel.Inv(x + 200),@ChainModel.Inv(150 - h2) @ChainModel.Inv(x + 200),150 @ChainModel.Inv(x + 110),150" fill="@tiers[i + 1].Color" opacity=".12" />
+            }
+            <rect x="@x" y="@ChainModel.Inv(150 - h)" width="110" height="@ChainModel.Inv(h)" fill="@tiers[i].Color"><title>@tiers[i].Label: @ChainModel.N(tiers[i].Value) bao</title></rect>
+        }
+    </svg>
+    <div class="ch-gap">
+        @{ var nppDays = c.DistributorSold > 0 ? c.DistributorStock / ((double)c.DistributorSold / soldDays) : (double?)null; }
+        <div><span>Còn ở nhà phân phối</span><b class="num">@ChainModel.N(c.DistributorStock) bao</b><small>@(nppDays is { } nd ? $"đủ bán khoảng {Math.Round(nd):N0} ngày" : "chưa có số bán ra")</small></div>
+        <div class="@(c.HasReports && c.OtherChannel < 0 ? "bad" : "")"><span>Kênh khác</span>
+            @if (!c.HasReports) {<b class="num">—</b><small>chưa có báo cáo bán ra trong khoảng ngày</small>}
+            else if (c.OtherChannel < 0) {<b class="num">lệch @ChainModel.N(-c.OtherChannel) bao</b><small>chuyên viên nhập nhiều hơn số nhà phân phối báo bán ra</small>}
+            else {<b class="num">@ChainModel.N(c.OtherChannel) bao</b><small>@(c.DistributorSold > 0 ? $"{Math.Round(c.OtherChannel * 100.0 / c.DistributorSold):N0}% bán ra của nhà phân phối" : "")</small>}
+        </div>
+        <div><span>Còn trên tay chuyên viên</span><b class="num">@ChainModel.N(c.RepOnHand) bao</b><small>tự chuyển sang kỳ sau</small></div>
+    </div>
+    @if (c.ExcludedPartialReports > 0)
+    {
+        <p class="muted mt-2 mb-0">Có @c.ExcludedPartialReports báo cáo bán ra chỉ nằm một phần trong khoảng ngày, chưa tính.</p>
+    }
+</section>
+
+<section class="card-t mt-3">
+    <div class="p-3 pb-0"><h2 class="h6 fw-bold m-0">Từng nhà phân phối</h2><p class="muted small mb-2">Tỷ trọng phòng = chuyên viên nhập / nhà phân phối bán ra. Phần còn lại nhà phân phối bán cho người ngoài phòng (kênh khác).</p></div>
+    <table class="table align-middle m-0 ch-tb">
+        <thead><tr><th scope="col">Nhà phân phối</th><th scope="col" class="text-end">Công ty xuất</th><th scope="col" class="text-end">Bán ra</th><th scope="col" class="text-end">Chuyên viên nhập</th><th scope="col" class="text-end">Kênh khác</th><th scope="col">Tỷ trọng phòng</th><th scope="col" class="text-end">Còn giữ</th><th scope="col">Cần để ý</th></tr></thead>
+        <tbody>
+        @foreach (var r in c.Rows)
+        {
+            <tr>
+                <td><a href="/admin/distributors/@r.DistributorId"><b>@r.Name</b></a><small class="muted d-block">@r.Province@(r.ReportedTo is { } rt ? $", báo bán ra đến {rt:dd/MM}" : "")</small></td>
+                <td class="text-end num">@(r.Shipped > 0 ? ChainModel.N(r.Shipped) : "—")</td>
+                <td class="text-end num">@(r.Sold is { } sold ? ChainModel.N(sold) : "—")</td>
+                <td class="text-end num">@(r.RepReceived > 0 ? ChainModel.N(r.RepReceived) : "—")</td>
+                <td class="text-end num">@if (r.OtherChannel is { } oc) { if (oc < 0) {<span class="tag bad">lệch @ChainModel.N(-oc)</span>} else {@ChainModel.N(oc)} } else {<span class="muted">—</span>}</td>
+                <td>@if (r.DepartmentShare is { } sh) {<span class="cov-cell"><span class="cov-bar"><i style="width:@ChainModel.Inv((double)Math.Min(1m, sh) * 100)%"></i></span><span class="num">@ChainModel.Pct(sh)</span></span>} else {<span class="muted">chưa có số</span>}</td>
+                <td class="text-end num">@ChainModel.N(r.Stock)<small class="muted d-block">@(r.DaysOfSupply is null ? "" : $"đủ {ChainModel.Days(r.DaysOfSupply)} ngày")</small></td>
+                <td>@foreach (var fl in r.Flags) {<span class="tag @SupplyChainService.FlagClass(fl) me-1">@SupplyChainService.FlagText(fl)</span>}@if (r.Flags.Count == 0) {<span class="muted">Ổn</span>}</td>
+            </tr>
+        }
+        @if (c.Rows.Count == 0) {<tr><td colspan="8" class="empty">Chưa có nhà phân phối nào.</td></tr>}
+        </tbody>
+    </table>
+</section>
+
+<div class="split mt-3">
+    <section class="card-b">
+        <h2>12 tuần gần nhất</h2>
+        <p class="muted">Số bao mỗi tuần (Thứ Hai đến Chủ nhật). Nhà phân phối báo theo kỳ, không chia theo tuần, nên không có đường bán ra.</p>
+        <partial name="_ChainWeeks" model="c.Weeks12" />
+    </section>
+    <section class="card-b">
+        <h2>Cần để ý</h2>
+        @{ var attention = c.Rows.Where(r => r.Flags.Count > 0).ToList(); }
+        @if (attention.Count == 0) {<p class="muted m-0">Không có gì cần để ý.</p>}
+        <ul class="ch-att">
+            @foreach (var r in attention)
+            {
+                <li><b>@r.Name</b>
+                    <small>@foreach (var fl in r.Flags)
+                    {
+                        @(fl switch
+                        {
+                            ChainFlag.Mismatch => $"Chuyên viên nhập {ChainModel.N(r.RepReceived)} bao, nhà phân phối mới báo bán {ChainModel.N(r.Sold ?? 0)} bao. ",
+                            ChainFlag.OverStock => $"Hàng còn đủ bán khoảng {ChainModel.Days(r.DaysOfSupply)} ngày. ",
+                            ChainFlag.ReportOverdue => (r.ReportedTo is { } d ? $"Báo bán ra mới đến {d:dd/MM/yyyy}. " : "Chưa có báo cáo bán ra. "),
+                            ChainFlag.Registering => "Đang đăng ký, Giám sát đang hoàn thiện hồ sơ. ",
+                            _ => "Giấy phép sắp hết hạn. ",
+                        })
+                    }</small>
+                </li>
+            }
+        </ul>
+    </section>
+</div>

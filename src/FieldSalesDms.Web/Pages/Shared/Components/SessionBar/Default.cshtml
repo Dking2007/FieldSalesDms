@@ -1,0 +1,11 @@
+@model FieldSalesDms.Web.ViewComponents.SessionBarModel
+<a class="sess" href="@Model.Href" aria-label="@Model.Title, @Model.StatusText. Mở màn Phiên tháng">
+    <span class="sess-d" aria-hidden="true"></span>
+    <b>@Model.Title</b>
+    <span class="tag @SessionLabels.Css(Model.Status)">@Model.StatusText</span>
+    <span class="sess-t sess-day">Ngày làm việc @Model.WorkingDayIndex/@Model.WorkingDayTotal</span>
+    <span class="sess-bar" aria-hidden="true"><b style="width:@Model.ElapsedPct.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></b></span>
+    <span class="sess-t sess-w">Đã bán <b class="num">@Model.SoldQty.ToString("N0", new System.Globalization.CultureInfo("vi-VN"))</b> bao</span>
+    <span class="sess-t">@Model.Compare</span>
+    @if (Model.ClosingNote is not null) {<span class="sess-c">@Model.ClosingNote</span>}
+</a>

@@ -1,0 +1,22 @@
+# Cơ sở dữ liệu cho máy phát triển. Mật khẩu ở đây chỉ dùng trên máy cá nhân, không dùng cho máy chủ thật.
+# Chạy: docker compose -f docker-compose.dev.yml up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    shm_size: 256mb # mặc định 64 MB: nhiều người mở màn tổng hợp cùng lúc thì PostgreSQL báo hết bộ nhớ chia sẻ
+    environment:
+      POSTGRES_DB: fieldsalesdms
+      POSTGRES_USER: fieldsales
+      POSTGRES_PASSWORD: ${FIELDSALES_DEV_DB_PASSWORD:-chi-dung-tren-may-dev}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - fieldsales-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fieldsales -d fieldsalesdms"]
+      interval: 5s
+      retries: 10
+volumes:
+  fieldsales-pg:

@@ -1,0 +1,3 @@
+@model OutletTier
+@if (Model == OutletTier.None) {<span class="tier tier-none">Chưa có hạng</span>}
+else {<span class="tier tier-@Model.ToString().ToLowerInvariant()">@Labels.Of(Model)</span>}

@@ -1,0 +1,105 @@
+@page "/admin/diem-ban"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.MapModel
+@{
+    ViewData["Title"] = "Bản đồ điểm bán";
+    ViewData["Sub"] = "Hình theo loại điểm, màu mái theo hạng; thu nhỏ thì tự gom cụm. Bảng tin tự làm mới mỗi phút.";
+    var tiers = new[] { OutletTier.Diamond, OutletTier.Gold, OutletTier.Silver, OutletTier.Bronze, OutletTier.None };
+    var labels = new[] { OutletLabels.New, OutletLabels.Unverified, OutletLabels.Stale, OutletLabels.Dormant, OutletLabels.License, OutletLabels.NoNewProduct, OutletLabels.Comeback };
+    var stages = new[] { LifecycleStage.Prospect, LifecycleStage.New, LifecycleStage.Active, LifecycleStage.AtRisk, LifecycleStage.Dormant, LifecycleStage.Lost, LifecycleStage.Closed };
+}
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+    <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/map-kit.js" asp-append-version="true"></script>
+    <script src="~/js/outlet-map.js" asp-append-version="true"></script>
+}
+@section Tabs {<partial name="_SubNav" model="Model.Tabs" />}
+<div class="omap-k" id="omap-k" aria-live="polite">
+    <div><small>Điểm trong khung</small><b class="num" data-k="t">0</b></div>
+    @foreach (var t in tiers.Take(4)) {<div class="omap-k-@t.ToString().ToLowerInvariant()"><small>@Labels.Of(t)</small><b class="num" data-k="tier-@((int)t)">0</b></div>}
+    <div><small>Lâu chưa ghé</small><b class="num"><span data-k="stale">0</span>%</b></div>
+</div>
+<div class="omap-g">
+    <section class="card-b omap-mapc">
+        <div class="omap-frame">
+        <div class="omap-tb">
+            <div class="omap-seg" role="group" aria-label="Loại điểm bán">
+                <button type="button" class="on" data-type="">Tất cả</button>
+                <button type="button" data-type="@((int)OutletType.Grocery)">Tạp hóa</button>
+                <button type="button" data-type="@((int)OutletType.Store)">Cửa hàng</button>
+                <button type="button" data-type="@((int)OutletType.Wholesaler2)">Đại lý</button>
+            </div>
+            <div class="omap-seg" role="group" aria-label="Tô màu mái theo">
+                <button type="button" class="on" data-color="tier">Màu theo hạng</button>
+                <button type="button" data-color="health">Theo độ ổn định</button>
+            </div>
+            <button type="button" class="omap-ly" data-layer="heat" aria-pressed="false" title="Nhiệt doanh số"><partial name="_Icon" model="@("flame")" /><span>Nhiệt doanh số</span></button>
+            <button type="button" class="omap-ly" data-reset title="Bỏ lọc"><partial name="_Icon" model="@("refresh")" /><span>Bỏ lọc</span></button>
+        </div>
+        <div id="omap" class="omap-map" role="application" aria-label="Bản đồ điểm bán"
+             data-branch="@Model.DefaultBranch" data-center="@GeoPoint.Text(Model.Center.Lat),@GeoPoint.Text(Model.Center.Lng)"
+             data-street="@Model.StreetUrl" data-street-attr="@Model.StreetAttribution" data-sat="@Model.SatelliteUrl" data-sat-attr="@Model.SatelliteAttribution">
+            <div class="omap-off">Đang tải bản đồ… (cần kết nối mạng để hiện nền bản đồ)</div>
+        </div>
+        <div class="omap-tree" id="omap-tree">
+            <button type="button" class="omap-tree-h" data-tree-toggle aria-expanded="true"><partial name="_Icon" model="@("layers")" />Khu vực</button>
+            <div class="omap-tree-b">
+                <input type="search" class="form-control form-control-sm" placeholder="Tìm khu vực" aria-label="Tìm khu vực" data-tree-q autocomplete="off" />
+                <button type="button" class="omap-node @(Model.DefaultBranch is null ? "on" : "")" data-node="all">Tất cả phân hiệu</button>
+                @foreach (var b in Model.Tree)
+                {
+                    <button type="button" class="omap-node b @(Model.DefaultBranch == b.Id ? "on" : "")" data-branch="@b.Id" data-name="@b.Name.ToLowerInvariant()"><span>@b.Name</span><b class="num">@b.Outlets</b></button>
+                    @foreach (var a in b.Areas)
+                    {
+                        <button type="button" class="omap-node a" data-area="@a.Id" data-name="@a.Name.ToLowerInvariant() @(a.Rep?.ToLowerInvariant())"><span>@a.Name<small>@(a.Rep ?? "Chưa có người phụ trách")</small></span><b class="num">@a.Outlets</b></button>
+                    }
+                }
+            </div>
+        </div>
+        </div>
+        <div class="omap-status muted small"><span id="omap-count"></span></div>
+        <div class="omap-legend">
+            <span><svg viewBox="0 0 48 52" width="22" height="24" data-legend="shop"></svg>Tạp hóa, cửa hàng</span>
+            <span><svg viewBox="0 0 48 52" width="22" height="24" data-legend="agent"></svg>Đại lý cấp 2</span>
+            <span><i class="omap-cl-dot">5</i>Cụm điểm (bấm để phóng)</span>
+            <span class="omap-legend-tier">@foreach (var t in tiers) {<i class="sw sw-@t.ToString().ToLowerInvariant()"></i>@Labels.Of(t) }</span>
+            <span class="omap-legend-health" hidden><i class="sw sw-ok"></i>≥ 70 Ổn định <i class="sw sw-warn"></i>40–69 Cần chú ý <i class="sw sw-bad"></i>&lt; 40 Sắp mất <i class="sw sw-none"></i>Chưa có đơn <partial name="_HealthHelp" /></span>
+        </div>
+    </section>
+    <section class="card-b omap-side">
+        <div class="omap-tabs" role="tablist">
+            <button type="button" role="tab" class="on" data-tab="list" aria-selected="true">Trong khung <b class="num" id="omap-n"></b></button>
+            <button type="button" role="tab" data-tab="filter" aria-selected="false">Lọc</button>
+            <button type="button" role="tab" data-tab="feed" aria-selected="false">Mới <b class="num" id="omap-feed-n">@Model.Feed.Items.Count</b></button>
+        </div>
+        <div class="omap-p on" data-panel="list"><div id="omap-inview"><p class="muted">Đang tải…</p></div></div>
+        <div class="omap-p" data-panel="filter">
+            <h3 class="op-h3">Hạng</h3>
+            <div class="omap-chips" data-chip-group="Tier">@foreach (var t in tiers) {<button type="button" data-v="@((int)t)">@Labels.Of(t) <b data-c="tier-@((int)t)">0</b></button>}</div>
+            <h3 class="op-h3">Nhãn</h3>
+            <div class="omap-chips" data-chip-group="Label">@foreach (var l in labels) {var d = FieldSalesDms.Web.Services.Lifecycle.OutletLabelRules.Display(l)[0]; <button type="button" data-v="@((int)l)"><partial name="_Icon" model="d.Icon" />@d.Text <b data-c="lbl-@((int)l)">0</b></button>}</div>
+            <h3 class="op-h3">Giai đoạn</h3>
+            <div class="omap-chips" data-chip-group="Stage">@foreach (var st in stages) {<button type="button" data-v="@((int)st)">@Labels.Of(st) <b data-c="stage-@((int)st)">0</b></button>}</div>
+            <h3 class="op-h3">Chuyên viên</h3>
+            <select class="form-select" data-filter="RepId" aria-label="Chuyên viên"><option value="">Mọi chuyên viên</option>@foreach (var r in Model.Reps) {<option value="@r.Id">@r.FullName</option>}</select>
+            @if (Model.CanRoute)
+            {
+                <h3 class="op-h3">Lộ trình ngày</h3>
+                <form class="omap-route-f" data-route-form>
+                    <select class="form-select" name="rep" aria-label="Chuyên viên" required><option value="">Chọn chuyên viên</option>@foreach (var r in Model.Reps) {<option value="@r.Id">@r.FullName</option>}</select>
+                    <input type="date" class="form-control" name="date" value="@Model.Today.ToString("yyyy-MM-dd")" max="@Model.Today.ToString("yyyy-MM-dd")" aria-label="Ngày" required />
+                    <button class="btn btn-outline-primary">Xem lộ trình</button>
+                    <button type="button" class="btn btn-link" data-route-clear>Bỏ</button>
+                </form>
+                <div id="omap-route"></div>
+            }
+        </div>
+        <div class="omap-p" data-panel="feed">
+            <div id="feed" class="omap-feed" aria-live="polite"><partial name="_FeedItems" model="Model.Feed.Items" /></div>
+            @if (Model.Feed.Items.Count == 0) {<p class="muted" id="feed-empty">Chưa có điểm bán, phiếu đơn hay phiếu nhận mới.</p>}
+            <div id="feed-poll" hx-get="/admin/diem-ban/bang-tin?after=@Model.Feed.NextTicks" hx-trigger="every 60s" data-visible-only hx-swap="afterbegin" hx-target="#feed"></div>
+            @if (Model.CanVerify) {<a class="btn btn-sm btn-outline-primary mt-2" href="/admin/diem-ban/cho-xac-minh">Mở danh sách chờ xác minh</a>}
+        </div>
+        <div class="omap-det" id="omap-det" hidden></div>
+    </section>
+</div>

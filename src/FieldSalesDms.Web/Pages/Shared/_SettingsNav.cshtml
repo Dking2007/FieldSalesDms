@@ -1,0 +1,2 @@
+@inject PermissionService Perms
+<partial name="_SubNav" model="SettingsTabs.For(await Perms.EffectiveAsync(User))" />

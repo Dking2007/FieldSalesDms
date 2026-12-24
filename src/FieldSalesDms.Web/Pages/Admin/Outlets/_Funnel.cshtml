@@ -1,0 +1,15 @@
+@model (IReadOnlyDictionary<LifecycleStage, int> Counts, LifecycleStage? Current, Func<LifecycleStage?, string> Url)
+@{ var total = OutletProfileService.FunnelStages.Sum(s => Model.Counts[s]); }
+<nav class="funnel" aria-label="Phễu vòng đời, bấm để lọc">
+    @foreach (var st in OutletProfileService.FunnelStages)
+    {
+        var n = Model.Counts[st];
+        <a class="fs st-@st.ToString().ToLowerInvariant()" href="@Model.Url(Model.Current == st ? null : st)" aria-current="@(Model.Current == st ? "true" : null)">
+            <small>@Labels.Of(st)</small><b class="num">@n.ToString("N0")</b><small class="num">@(total == 0 ? "0" : Math.Round(100m * n / total).ToString("0"))% số điểm</small><i></i>
+        </a>
+    }
+</nav>
+<p class="funnel-more">
+    <a href="@Model.Url(LifecycleStage.Closed)" aria-current="@(Model.Current == LifecycleStage.Closed ? "true" : null)">Đóng cửa <b class="num">@Model.Counts[LifecycleStage.Closed].ToString("N0")</b></a>
+    <a href="@Model.Url(LifecycleStage.Archived)" aria-current="@(Model.Current == LifecycleStage.Archived ? "true" : null)">Lưu trữ <b class="num">@Model.Counts[LifecycleStage.Archived].ToString("N0")</b></a>
+</p>

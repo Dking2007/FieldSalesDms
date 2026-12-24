@@ -1,0 +1,32 @@
+@model FieldSalesDms.Web.Services.RepContribution
+@{ var r = Model.Row; }
+<section class="card-b p-3" aria-label="Hồ sơ đóng góp">
+    <h2 class="h5 mb-1">@r.Name</h2>
+    <p class="muted mb-2">@r.BranchName · @Model.Key.Label @(Model.IsClosed ? "· đã chốt sổ" : "")</p>
+    <h3 class="h6">Kết quả</h3>
+    <dl class="row mb-2 small">
+        <dt class="col-7">Sản lượng (bao)</dt><dd class="col-5 num text-end">@r.Quantity.ToString("N0")</dd>
+        <dt class="col-7">Doanh thu (đồng)</dt><dd class="col-5 num text-end">@r.Revenue.ToString("N0")</dd>
+        <dt class="col-7">Phiếu đơn</dt><dd class="col-5 num text-end">@r.Visits.ToString("N0")</dd>
+        @if (r.Grade is { } g) {<dt class="col-7">Xếp loại</dt><dd class="col-5 text-end">@g</dd>}
+    </dl>
+    <h3 class="h6">Việc đã làm</h3>
+    <dl class="row mb-2 small">
+        <dt class="col-7">Ngày làm việc</dt><dd class="col-5 num text-end">@r.DaysWorked</dd>
+        <dt class="col-7">Xã đã đi</dt><dd class="col-5 num text-end">@Model.AreasVisited</dd>
+        <dt class="col-7">Điểm bán mới</dt><dd class="col-5 num text-end">@r.NewOutlets</dd>
+        @if (Model.IsClosed)
+        {
+            <dt class="col-7">Điểm bán mua lại</dt><dd class="col-5 num text-end">@Model.ReturningOutlets</dd>
+            <dt class="col-7">Hồ sơ còn thiếu lúc chốt</dt><dd class="col-5 num text-end">@Model.MissingDocs</dd>
+        }
+    </dl>
+    <h3 class="h6">Chứng từ của kỳ</h3>
+    @if (Model.Documents.Count == 0) {<p class="muted small m-0">Chưa có chứng từ cuối tháng.</p>}
+    <ul class="list-unstyled small m-0">
+        @foreach (var d in Model.Documents)
+        {
+            <li class="py-1 border-bottom">@if (d.Url is { } u) {<a href="@u">@d.Title</a>} else {<span>@d.Title</span>}<br /><span class="muted">@d.Detail</span></li>
+        }
+    </ul>
+</section>

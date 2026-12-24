@@ -1,0 +1,45 @@
+@page "/admin/distributors"
+@model FieldSalesDms.Web.Pages.Admin.Distributors.IndexModel
+@{
+    ViewData["Title"] = "Nhà phân phối";
+    var active = Model.All.Where(d => d.Status == DistributorStatus.Active).ToList(); var waiting = Model.All.Count(d => d.Status == DistributorStatus.Registering);
+    ViewData["Sub"] = $"{active.Count} nhà phân phối đang hoạt động ở {active.Select(d => d.ProvinceId).Distinct().Count()} tỉnh" + (waiting > 0 ? $", {waiting} đang đăng ký chờ duyệt." : ".");
+}
+<div class="bar">
+    <nav class="chips m-0" aria-label="Lọc theo trạng thái">
+        <a href="/admin/distributors" aria-current="@(Model.Filter is null ? "true" : null)">Tất cả @Model.All.Count</a>
+        @foreach (var s in Enum.GetValues<DistributorStatus>())
+        {
+            var n = Model.All.Count(d => d.Status == s);
+            if (n > 0) {<a href="/admin/distributors?loc=@s" aria-current="@(Model.Filter == s ? "true" : null)">@Labels.Of(s) @n</a>}
+        }
+    </nav>
+</div>
+@section Tools {@if (Model.CanTrace) {<a class="btn btn-outline-primary" href="/admin/hang-hoa/truy-xuat"><partial name="_Icon" model="@("route")" />Truy xuất hàng</a>}<a class="btn btn-outline-primary" href="/admin/distributors/entries"><partial name="_Icon" model="@("pen")" />Ghi số</a>@if (Model.CanEdit) {<a class="btn btn-primary" href="/admin/distributors/new"><partial name="_Icon" model="@("plus")" />Đăng ký nhà phân phối</a>}}
+<div class="card-t">
+    <table class="table align-middle m-0">
+        <thead><tr><th scope="col">Nhà phân phối</th><th scope="col">Tỉnh</th><th scope="col">Trạng thái</th><th scope="col" class="text-end">Giấy phép đến</th><th scope="col" class="text-end">Còn ở nhà phân phối</th><th scope="col" class="text-end">Báo bán ra đến</th><th scope="col">Cần để ý</th><th scope="col"></th></tr></thead>
+        <tbody>
+        @foreach (var d in Model.All.Where(d => Model.Filter is null || d.Status == Model.Filter))
+        {
+            var l = Model.Ledgers[d.Id]; var on = d.Status == DistributorStatus.Active;
+            <tr>
+                <td><a href="/admin/distributors/@d.Id"><b>@d.Name</b></a><small class="muted d-block">@string.Join(", ", new[] { d.ContactName, d.Phone is null ? null : PhoneNumber.Format(d.Phone) }.Where(x => x is not null))</small></td>
+                <td>@d.Province.Name</td>
+                <td><span class="tag @(d.Status switch { DistributorStatus.Active => "ok", DistributorStatus.Registering => "info", DistributorStatus.Suspended => "warn", _ => "" })">@Labels.Of(d.Status)</span></td>
+                <td class="num nw">@(d.LicenseExpiresOn?.ToString("dd/MM/yyyy") ?? "Chưa có")</td>
+                <td class="text-end num nw">@(on || l.Total.Stock != 0 ? l.Total.Stock.ToString("N0") + " bao" : "")</td>
+                <td class="num nw">@(l.ReportedTo?.ToString("dd/MM/yyyy") ?? "Chưa báo")</td>
+                <td>@if (d.Status == DistributorStatus.Registering) {<span class="muted">Chờ duyệt</span>}
+                    else if (on)
+                    {
+                        if (DistributorService.LicenseExpiringSoon(d.LicenseExpiresOn, Model.Today)) {<span class="tag warn">@(d.LicenseExpiresOn is null ? "Thiếu ngày hết hạn giấy phép" : d.LicenseExpiresOn < Model.Today ? "Giấy phép hết hạn" : "Giấy phép sắp hết hạn")</span>}
+                        <partial name="Distributors/_LedgerFlags" model="l.Total" />
+                    }</td>
+                <td class="acts">@if (d.Status == DistributorStatus.Registering) {<a class="btn btn-sm btn-primary" href="/admin/distributors/@d.Id" aria-label="Duyệt @d.Name">Duyệt</a>} else if (on && Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/distributors/entries?npp=@d.Id" aria-label="Ghi số @d.Name">Ghi số</a>}</td>
+            </tr>
+        }
+        @if (Model.All.Count == 0) {<tr><td colspan="8" class="empty">Chưa có nhà phân phối nào.</td></tr>}
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,34 @@
+@page "/admin/diem-ban/dong-cua"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.ClosuresModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = "Báo đóng cửa";
+    ViewData["Sub"] = $"{Model.Rows.Count:N0} điểm chuyên viên báo đã đóng cửa";
+}
+@section Tabs {<partial name="_SubNav" model="Model.Tabs" />}
+<div id="cl">
+    @if (Model.Done is { } done) {<div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>}
+    @if (Model.Rows.Count == 0) {<section class="card-b"><p class="muted m-0">Không có báo đóng cửa nào đang chờ.</p></section>}
+    <div class="stack">
+    @foreach (var r in Model.Rows)
+    {
+        var err = Model.Error is { } e && e.Id == r.RequestId ? e.Message : null;
+        <section class="card-b cl-card">
+            <partial name="_Photo" model='(r.PhotoId, (string?)null, "vf-thumb")' />
+            <div>
+                <h2><a href="/admin/diem-ban/@r.OutletId">@r.OutletName</a> <small class="muted">@r.OutletCode</small>
+                    @if (Model.IsOverdue(r)) {<span class="tag warn">Chờ quá 3 ngày</span>}</h2>
+                <p class="m-0">@r.RepName báo lúc @Clock.ToLocal(r.RequestedAtUtc).ToString("HH:mm dd/MM/yyyy")</p>
+                <p class="muted">Lý do: @(r.Reason ?? "Không ghi")</p>
+                @if (err is not null) {<div class="f-alert" role="alert">@err</div>}
+                <form method="post" class="rq-form" hx-target="#cl" hx-select="#cl" hx-swap="outerHTML">
+                    <input type="hidden" name="id" value="@r.RequestId" />
+                    <input name="note" class="form-control" maxlength="500" placeholder="Ghi chú (bắt buộc khi không đồng ý)" aria-label="Ghi chú" autocomplete="off" />
+                    <button class="btn btn-outline-primary" asp-page-handler="Reject" hx-post="?handler=Reject">Không đồng ý</button>
+                    <button class="btn btn-danger" asp-page-handler="Confirm" hx-post="?handler=Confirm">Xác nhận đóng cửa</button>
+                </form>
+            </div>
+        </section>
+    }
+    </div>
+</div>

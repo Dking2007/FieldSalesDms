@@ -1,0 +1,81 @@
+@page "/admin/roles"
+@model FieldSalesDms.Web.Pages.Admin.RolesModel
+@{
+    ViewData["Title"] = "Phân quyền";
+    ViewData["Sub"] = "Vai trò chỉ là bộ quyền mặc định. Bật hay tắt từng việc cho cả vai trò, hoặc cấp riêng cho một người. Áp dụng ngay ở lần bấm sau, có ghi nhật ký.";
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<div class="split">
+    <form method="post" asp-page-handler="Roles" class="card-t pm" data-dirty-bar>
+        <div class="pm-tools"><button type="button" class="btn btn-sm btn-outline-primary" data-dirty-default>Đưa về quyền mặc định</button></div>
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Việc</th>@foreach (var r in PermissionService.EditableRoles) {<th scope="col" class="c">@AppRoles.Display(r)</th>}<th scope="col" class="c">@AppRoles.Display(AppRoles.Admin)</th></tr></thead>
+            <tbody>
+            @foreach (var g in FieldSalesDms.Web.Pages.Admin.RolesModel.Rows.GroupBy(d => d.Group))
+            {
+                <tr class="grp"><td colspan="4">@g.Key</td></tr>
+                @foreach (var d in g)
+                {
+                    <tr>
+                        <td>@d.Label @if (Perm.IsLocation(d.Key)) {<span class="tag">vị trí</span>}</td>
+                        @foreach (var r in PermissionService.EditableRoles)
+                        {
+                            <td class="c">
+                                @if (r == AppRoles.Analyst && Perm.IsLocation(d.Key)) {<span class="muted small" title="Vị trí là dữ liệu cá nhân, chỉ cấp riêng từng người, có hạn">cấp riêng</span>}
+                                else {<span class="form-switch p-0"><input class="form-check-input" type="checkbox" role="switch" name="on" value="@(r + ":" + d.Key)" checked="@Model.On[r].Contains(d.Key)" data-default="@(d.DefaultFor(r) ? "1" : "0")" aria-label="@d.Label, @AppRoles.Display(r)" /></span>}
+                            </td>
+                        }
+                        <td class="c" title="Trưởng phòng luôn có"><partial name="_Icon" model="@("check")" /></td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+        <div class="savebar dbar" role="region" aria-label="Thay đổi chưa lưu">
+            @if (Model.RoleError is not null) {<div class="text-danger w-100" role="alert">@Model.RoleError</div>}
+            <span class="dbar-n"><b>0</b> thay đổi chưa lưu</span>
+            <input name="Reason" class="form-control" placeholder="Lý do, ghi vào nhật ký" aria-label="Lý do đổi" maxlength="500" />
+            <button type="button" class="btn btn-outline-primary" data-dirty-cancel>Hủy</button>
+            <button class="btn btn-primary">Lưu</button>
+        </div>
+    </form>
+    <div class="stack">
+        <section class="card-b">
+            <h2>Cấp riêng cho từng người</h2>
+            <p class="muted">Dùng khi có người nghỉ phép, làm thay, hoặc cần chặn một việc của riêng một người. Xem vị trí phải có hạn, tối đa 31 ngày.</p>
+            <ul class="rows">
+            @foreach (var o in Model.Overrides)
+            {
+                <li>
+                    <span><b>@o.User.FullName</b><br /><span class="tag @(o.Granted ? "ok" : "warn")">@(o.Granted ? "Cấp thêm" : "Bớt đi")</span> @Perm.Label(o.Permission)<br />
+                        <small class="muted">@(o.ExpiresOn is { } to ? "Đến hết " + to.ToString("dd/MM/yyyy") : "Không hạn") · @o.Reason</small></span>
+                    <form method="post" asp-page-handler="Clear" data-undo-url="@Url.Page("/Admin/Roles", "Grant")"
+                          data-undo-fields="@System.Text.Json.JsonSerializer.Serialize(new { o.UserId, PermKey = o.Permission, Granted = o.Granted ? "true" : "false", ExpiresOn = o.ExpiresOn?.ToString("yyyy-MM-dd") ?? "", o.Reason })"><input type="hidden" name="UserId" value="@o.UserId" /><input type="hidden" name="PermKey" value="@o.Permission" /><button class="btn btn-sm btn-outline-primary">Bỏ</button></form>
+                </li>
+            }
+            </ul>
+            @if (Model.Overrides.Count == 0) {<p class="muted">Chưa cấp riêng cho ai.</p>}
+            <form method="post" asp-page-handler="Grant" class="row g-2">
+                @if (Model.UserError is not null) {<div class="text-danger" role="alert">@Model.UserError</div>}
+                <div class="col-sm-6"><label class="form-label" for="UserId">Người</label>
+                    <select class="form-select" asp-for="UserId">@foreach (var p in Model.People) {<option value="@p.Id">@p.Name, @AppRoles.Display(p.Role)</option>}</select></div>
+                <div class="col-sm-6"><label class="form-label" for="PermKey">Việc</label>
+                    <select class="form-select" asp-for="PermKey">@foreach (var d in FieldSalesDms.Web.Pages.Admin.RolesModel.Rows) {<option value="@d.Key">@d.Label</option>}</select></div>
+                <div class="col-sm-6"><label class="form-label" for="Granted">Cấp hay bớt</label>
+                    <select class="form-select" asp-for="Granted"><option value="true">Cấp thêm</option><option value="false">Bớt đi</option></select></div>
+                <div class="col-sm-6"><label class="form-label" for="ExpiresOn">Đến hết ngày</label><input class="form-control" asp-for="ExpiresOn" type="date" /></div>
+                <div class="col-12"><label class="form-label" for="why">Lý do</label><input class="form-control" id="why" name="Reason" maxlength="500" placeholder="Ví dụ: làm thay người nghỉ phép" /></div>
+                <div class="col-12 text-end"><button class="btn btn-primary">Cấp riêng</button></div>
+            </form>
+        </section>
+        <section class="card-b">
+            <h2>Xem như người này</h2>
+            <p class="muted">Menu người đó sẽ thấy với quyền hiện tại.</p>
+            <select class="form-select" name="userId" aria-label="Chọn người để xem" hx-get="/admin/roles?handler=Preview" hx-target="#preview">
+                <option value="">Chọn một người</option>
+                @foreach (var p in Model.People) {<option value="@p.Id">@p.Name, @AppRoles.Display(p.Role)</option>}
+            </select>
+            <div id="preview"></div>
+        </section>
+    </div>
+</div>

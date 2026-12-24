@@ -1,0 +1,44 @@
+@using FieldSalesDms.Web.Data.Seed
+@model FieldSalesDms.Web.Pages.Admin.SettingRow
+@{ var k = Model.S.Key; var swap = "outerHTML swap:120ms"; }
+@if (!Model.Edit)
+{
+    <tr id="@Model.Id" class="@(ViewData["Saved"] is true ? "saved" : null)">
+        <td><b>@Model.Meta.Label</b>@if (Model.S.AdminOnly && !Model.CanEdit) {<small class="muted d-block">Chỉ Trưởng phòng sửa được</small>}
+            @if (Model.Error is not null) {<div class="text-danger small" role="alert">@Model.Error</div>}</td>
+        <td class="num set-val">
+            @if (Model.Meta.Kind == SettingKind.Bool)
+            {
+                <button type="button" class="set-switch" role="switch" aria-checked="@(Model.S.Value == "true" ? "true" : "false")" aria-label="@Model.Meta.Label"
+                        disabled="@(!Model.CanEdit)" hx-post="/admin/settings?handler=Toggle&key=@k" hx-target="#@Model.Id" hx-swap="@swap"><span></span>@Model.Shown</button>
+            }
+            else
+            {
+                @Model.Shown @if (Model.Meta.Unit is { } u && !string.IsNullOrEmpty(Model.S.Value)) {<span class="muted">@u</span>}
+            }
+            @if (!Model.IsDefault) {<small class="muted d-block">Mặc định: @(Model.Meta.Kind == SettingKind.Bool ? (Model.Meta.Value == "true" ? "Có" : "Không") : string.IsNullOrEmpty(Model.Meta.Value) ? "chưa đặt" : Model.Meta.Value)</small>}
+        </td>
+        <td class="text-end nw">
+            @if (Model.CanEdit)
+            {
+                @if (Model.Meta.Kind != SettingKind.Bool) {<button class="btn btn-sm btn-outline-primary" hx-get="/admin/settings?handler=Edit&key=@k" hx-target="#@Model.Id" hx-swap="@swap">Sửa</button>}
+                @if (!Model.IsDefault) {<button class="btn btn-sm btn-link" hx-post="/admin/settings?handler=Reset&key=@k" hx-target="#@Model.Id" hx-swap="@swap" hx-confirm="Đưa mục này về giá trị mặc định?">Về mặc định</button>}
+            }
+        </td>
+    </tr>
+}
+else
+{
+    <tr id="@Model.Id" class="editing">
+        <td><b>@Model.Meta.Label</b>@if (Model.Error is not null) {<div class="text-danger small" role="alert">@Model.Error</div>}</td>
+        <td colspan="2">
+            <form class="d-flex flex-wrap gap-2 align-items-center" hx-post="/admin/settings?handler=Save&key=@k" hx-target="#@Model.Id" hx-swap="@swap">
+                <input name="value" value="@Model.S.Value" class="form-control form-control-sm set-in@(Model.Error is not null ? " is-invalid" : null)" aria-label="Giá trị mới" />
+                @if (Model.Meta.Unit is { } u) {<span class="muted">@u</span>}
+                <input name="reason" class="form-control form-control-sm set-reason" placeholder="Lý do sửa" aria-label="Lý do sửa" />
+                <button class="btn btn-sm btn-primary">Lưu</button>
+                <button type="button" class="btn btn-sm btn-link" hx-get="/admin/settings?handler=Row&key=@k" hx-target="#@Model.Id" hx-swap="@swap">Thôi</button>
+            </form>
+        </td>
+    </tr>
+}

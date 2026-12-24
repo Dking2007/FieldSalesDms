@@ -1,0 +1,38 @@
+@model FieldSalesDms.Web.Pages.Admin.Receipts.IndexModel.ReviewView
+@inject IClock Clock
+@{ var r = Model.Receipt; }
+<div class="rv-detail">
+    <a class="rv-photo card-b" href="/photos/@r.PhotoId" target="_blank" rel="noopener" title="Mở ảnh cỡ lớn">
+        <img src="/photos/@r.PhotoId" alt="Ảnh phiếu xuất của @r.DistributorName" loading="lazy" />
+    </a>
+    <div class="card-b">
+        <h2>@r.RepName</h2>
+        <p class="muted">@r.BranchName · @r.DistributorName, @r.WarehouseName · @Clock.ToLocal(r.ReceivedAtUtc).ToString("HH:mm dd/MM/yyyy")</p>
+        <dl class="sum">
+            @foreach (var ((product, qty), i) in r.Lines.Select((l, i) => (l, i))) {<div><dt class="st-p">@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Pack(product, i, 44))<b>@product</b></dt><dd>@qty.ToString("N0") bao</dd></div>}
+            <div class="tot"><dt>Tổng</dt><dd>@r.Total.ToString("N0") bao</dd></div>
+        </dl>
+        @if (r.DocumentNo is not null) {<p class="mb-1">Số phiếu xuất: <b>@r.DocumentNo</b></p>}
+        @if (r.Note is not null) {<p class="mb-1">Chuyên viên ghi: @r.Note</p>}
+        @if (r.Status != ReceiptCheckStatus.Pending)
+        {
+            <p><span class="tag @(r.Status == ReceiptCheckStatus.Checked ? "ok" : "bad")">@Labels.Of(r.Status)</span> @r.CheckNote</p>
+        }
+        else if (Model.CanReview)
+        {
+            <form method="post" asp-page="/Admin/Receipts/Index" asp-page-handler="Review" asp-route-id="@r.Id" hx-post="/admin/duyet-phieu-nhan?handler=Review&id=@r.Id" hx-target="#rv" hx-select="#rv" hx-swap="outerHTML">
+                <label class="form-label" for="note-@r.Id">Ghi chú cho chuyên viên</label>
+                <textarea id="note-@r.Id" name="note" class="form-control @(Model.Error is null ? "" : "is-invalid")" rows="3" maxlength="500" placeholder="Ví dụ: ảnh mờ, thiếu chữ ký thủ kho">@Model.Note</textarea>
+                @if (Model.Error is { } err) {<div class="invalid-feedback d-block" role="alert">@err</div>}
+                <div class="d-flex gap-2 justify-content-end mt-3">
+                    <button class="btn btn-outline-danger" name="passed" value="false">Cần bổ sung</button>
+                    <button class="btn btn-primary" name="passed" value="true">Đạt</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <p class="muted"><span class="tag warn">Chờ kiểm tra</span> Bạn xem được phiếu, việc kiểm tra do Bộ phận tổng hợp làm.</p>
+        }
+    </div>
+</div>

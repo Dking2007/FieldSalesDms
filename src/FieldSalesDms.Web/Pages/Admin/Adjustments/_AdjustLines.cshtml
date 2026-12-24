@@ -1,0 +1,20 @@
+@model FieldSalesDms.Web.Pages.Admin.Adjustments.IndexModel
+<div id="adj-lines">
+    @if (Model.RepId is null) {<p class="muted">Chọn chuyên viên để thấy hàng đang giữ.</p>}
+    else if (Model.Products.Count == 0) {<p class="muted">Chưa có sản phẩm nào để điều chỉnh.</p>}
+    @for (var i = 0; i < Model.Products.Count; i++)
+    {
+        var p = Model.Products[i];
+        var q = Model.QuantityOf(p.ProductId);
+        <div class="adj-row" data-held="@p.OnHand">
+            <input type="hidden" name="Lines[@i].ProductId" value="@p.ProductId" />
+            <span class="pmk-row">@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Mark(p.Name, i, 32))<span><b>@p.Name</b><small>đang giữ @p.OnHand.ToString("N0") bao</small></span></span>
+            <span class="adj-step">
+                <button type="button" class="btn btn-outline-secondary" data-step="-1" aria-label="Bớt @p.Name">−</button>
+                <input type="number" class="form-control" name="Lines[@i].Quantity" value="@(q == 0 ? "" : q.ToString())" placeholder="0" step="1" aria-label="Số bao thêm hoặc bớt, @p.Name" />
+                <button type="button" class="btn btn-outline-secondary" data-step="1" aria-label="Thêm @p.Name">+</button>
+            </span>
+            <em class="muted" data-left>@(q == 0 ? "" : $"còn {p.OnHand + q:N0}")</em>
+        </div>
+    }
+</div>

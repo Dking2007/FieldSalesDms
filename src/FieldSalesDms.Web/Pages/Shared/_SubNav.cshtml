@@ -1,0 +1,15 @@
+@model IReadOnlyList<NavMenu.Item>
+@inject PermissionService PermsSvc
+@{
+    var path = Context.Request.Path.Value?.TrimEnd('/') ?? "";
+    // Tab có đường dẫn dài nhất khớp trang đang mở (ví dụ /admin/san-pham/thong-bao không làm sáng cả /admin/san-pham)
+    var current = Model.Where(it => it.IsOn(path)).OrderByDescending(it => it.Href.Length).FirstOrDefault();
+}
+<nav class="subnav" aria-label="Các tab của trang">
+    @foreach (var it in Model)
+    {
+        // Tab thiếu quyền thì ẩn (BR-213); trang tự lọc trước thì ở đây không còn gì để bỏ
+        if (it.Perm is not null && !await PermsSvc.HasAsync(User, it.Perm)) { continue; }
+        <a href="@it.Href" aria-current="@(it == current ? "page" : null)">@it.Title</a>
+    }
+</nav>

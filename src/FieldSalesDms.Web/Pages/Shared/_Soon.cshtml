@@ -1,0 +1,11 @@
+@model NavMenu.Item
+<section class="soon">
+    <partial name="_Icon" model="Model.Icon" />
+    <h2>@Model.Title</h2>
+    <p>@Model.Intro</p>
+    <p class="muted">Phần này đang được xây dựng. Xem bản demo giao diện để biết màn hình sẽ trông thế nào.</p>
+    @if (Model.Href == "/admin/s/bao-cao")
+    {
+        <p><a class="btn btn-outline-primary" href="/admin/tra-cuu/phieu-don">Tra cứu phiếu đơn</a></p>
+    }
+</section>

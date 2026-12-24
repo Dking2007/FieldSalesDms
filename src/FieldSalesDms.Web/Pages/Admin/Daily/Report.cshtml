@@ -1,0 +1,117 @@
+@page "/admin/so-lieu-ngay/bao-cao"
+@model FieldSalesDms.Web.Pages.Admin.Daily.ReportModel
+@using FieldSalesDms.Web.Pages.Admin.Daily
+@{
+    var r = Model.Report;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    ViewData["Title"] = "Báo cáo theo ngày";
+    var now = Model.NowLocal;
+    var full = r.DayRows.Where(d => !d.IsToday && d.Cell.Quantity > 0).ToList();
+    var hi = full.Count > 1 ? full.MaxBy(d => d.Cell.Quantity) : null;
+    var lo = full.Count > 1 ? full.MinBy(d => d.Cell.Quantity) : null;
+    var mx = Math.Max(1, r.DayRows.Select(d => d.Cell.Quantity).DefaultIfEmpty(0).Max());
+    var top = Math.Max(1m, r.Groups.SelectMany(g => g.Reps).SelectMany(x => x.Days).Select(c => c.Value(Model.Metric)).DefaultIfEmpty(0).Max());
+    string Day(DateOnly d) => $"{WeekMath.DayName(d.DayOfWeek)} {d:dd/MM}";
+    string N(int v) => v.ToString("#,##0", vi);
+    var metricHead = Model.Metric switch { DailyMetric.Revenue => "Triệu đồng", DailyMetric.Quantity or DailyMetric.Received => "Số bao", _ => DailyReportService.Title(Model.Metric) };
+    ViewData["Sub"] = $"Bán {N(r.Total.Quantity)} bao trong {r.Days.Count} ngày."
+        + (hi is not null && lo is not null ? $" Cao nhất {Day(hi.Date)} ({N(hi.Cell.Quantity)}), thấp nhất {Day(lo.Date)} ({N(lo.Cell.Quantity)})." : "");
+}
+<div class="dr-f">
+    <nav class="seg" aria-label="Khoảng ngày">
+        @foreach (var x in Enum.GetValues<DailyRange>())
+        {
+            <a href="@Model.Link(range: x)" aria-current="@(x == r.Range ? "page" : null)">@DailyReportService.Title(x)</a>
+        }
+    </nav>
+    <partial name="_BranchFilter" model='new BranchChips(r.Branches, r.BranchId, "ph", Css: "m-0")' />
+</div>
+@section Tools {<a class="btn btn-outline-primary" href="@Model.Link(excel: true)"><partial name="_Icon" model="@("dl")" />Xuất Excel</a>}
+<p class="muted small">@r.ScopeName, @r.RepCount chuyên viên. Từ @r.From.ToString("dd/MM") đến @r.To.ToString("dd/MM/yyyy").@(r.To == r.Today ? $" Hôm nay tính đến {now:HH:mm}." : "") Cập nhật lúc @now.ToString("HH:mm").</p>
+
+<section class="card-b mb-3">
+    <div class="bar"><h2 class="m-0">Từng ngày</h2>
+        <div class="lgd">@for (var i = 0; i < r.Products.Count; i++) {<span><i style="background:@FieldSalesDms.Web.Services.Insights.ProductLook.Color(r.Products[i].Name, i)"></i>@r.Products[i].Name</span>}</div>
+    </div>
+    <div class="dr-s">
+        <table class="table table-sm align-middle m-0 dr-t">
+            <thead><tr><th scope="col">Ngày</th><th scope="col">Bán, theo sản phẩm</th><th scope="col" class="text-end">Số bao</th><th scope="col" class="text-end">So tuần trước</th><th scope="col" class="text-end">Phiếu đơn</th><th scope="col" class="text-end">Có bán</th><th scope="col" class="text-end">Điểm rải</th><th scope="col" class="text-end">Điểm mới</th><th scope="col" class="text-end">Nhập</th><th scope="col" class="text-end">Triệu đồng</th><th scope="col" class="text-end">Người</th></tr></thead>
+            <tbody>
+            @foreach (var d in r.DayRows.AsEnumerable().Reverse())
+            {
+                var c = d.Cell;
+                var tip = Day(d.Date) + "|" + string.Join("|", r.Products.Where(p => c.ByProduct.GetValueOrDefault(p.Id) > 0).Select(p => $"{p.Name} {N(c.ByProduct.GetValueOrDefault(p.Id))} bao, {(100.0 * c.ByProduct.GetValueOrDefault(p.Id) / Math.Max(1, c.Quantity)).ToString("0", vi)}%"));
+                <tr class="@(d.Date.DayOfWeek == DayOfWeek.Monday ? "mon" : "")">
+                    <th scope="row"><a href="@Model.DayHref(d.Date, null, null)">@Day(d.Date)</a>@if (d.IsToday) {<small class="d-block muted">đến @now.ToString("HH:mm")</small>}</th>
+                    <td class="dr-b"><span style="width:@((100.0 * c.Quantity / mx).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%" data-tt="@tip">@for (var i = 0; i < r.Products.Count; i++) { var q = c.ByProduct.GetValueOrDefault(r.Products[i].Id); if (q > 0) {<i style="flex:@q;background:@FieldSalesDms.Web.Services.Insights.ProductLook.Color(r.Products[i].Name, i)"></i>} }</span></td>
+                    <td class="text-end num"><b>@N(c.Quantity)</b></td>
+                    <td class="text-end num">@if (d.PctVsPrev is { } p) {<em class="@(p > 0 ? "up" : p < 0 ? "down" : "")">@((p > 0 ? "+" : p < 0 ? "−" : "") + Math.Abs(p).ToString("0", vi))%</em>} else {<span class="muted">chưa có</span>}</td>
+                    <td class="text-end num">@N(c.Visits)</td>
+                    <td class="text-end num">@(c.SoldPct is { } sp ? sp.ToString("0", vi) + "%" : "")</td>
+                    <td class="text-end num">@N(c.Spread)</td>
+                    <td class="text-end num">@N(c.NewOutlets)</td>
+                    <td class="text-end num">@N(c.Received)</td>
+                    <td class="text-end num">@ReportModel.Millions(c.Revenue)</td>
+                    <td class="text-end num">@c.Active/@r.RepCount</td>
+                </tr>
+            }
+            @if (r.DayRows.Count == 0) {<tr><td colspan="11" class="empty">Khoảng này chưa có ngày làm việc nào.</td></tr>}
+            </tbody>
+            <tfoot><tr><th scope="row">Cộng</th><td></td><th scope="row" class="text-end num">@N(r.Total.Quantity)</th><td></td><th scope="row" class="text-end num">@N(r.Total.Visits)</th>
+                <th scope="row" class="text-end num">@(r.Total.SoldPct is { } tp ? tp.ToString("0", vi) + "%" : "")</th><th scope="row" class="text-end num">@N(r.Total.Spread)</th><th scope="row" class="text-end num">@N(r.Total.NewOutlets)</th>
+                <th scope="row" class="text-end num">@N(r.Total.Received)</th><th scope="row" class="text-end num">@ReportModel.Millions(r.Total.Revenue)</th><td></td></tr></tfoot>
+        </table>
+    </div>
+</section>
+
+<section class="card-b mb-3">
+    <div class="bar"><h2 class="m-0">Từng chuyên viên, từng ngày</h2>
+        <nav class="seg" aria-label="Chọn số liệu">
+            @foreach (var m in Enum.GetValues<DailyMetric>()) {<a href="@Model.Link(metric: m)" aria-current="@(m == Model.Metric ? "page" : null)">@DailyReportService.Title(m)</a>}
+        </nav>
+    </div>
+    <div class="dr-s">
+        <table class="table table-sm align-middle m-0 dr-m">
+            <thead><tr><th scope="col">@metricHead</th>@foreach (var d in r.Days) {<th scope="col" class="text-end"><small class="d-block muted">@WeekMath.ShortName(d)</small>@d.Day</th>}<th scope="col" class="text-end">Cộng</th></tr></thead>
+            <tbody>
+            @foreach (var g in r.Groups)
+            {
+                <tr class="g"><th scope="row">@g.Name <small class="muted">@g.Reps.Count người</small></th>
+                    @for (var i = 0; i < r.Days.Count; i++) {<td class="text-end num"><a href="@Model.DayHref(r.Days[i], null, g.BranchId)">@ReportModel.Show(g.Days[i], Model.Metric)</a></td>}
+                    <td class="text-end num"><b>@ReportModel.Show(g.Total, Model.Metric)</b></td></tr>
+                @foreach (var rep in g.Reps)
+                {
+                    <tr><th scope="row" class="fw-normal">@rep.Name@if (rep.Area is { } a) {<small class="d-block muted">@a</small>}</th>
+                        @for (var i = 0; i < r.Days.Count; i++)
+                        {
+                            var c = rep.Days[i];
+                            var v = c.Value(Model.Metric);
+                            var shade = v > 0 ? $"background:rgba(47,79,143,{(0.06m + v / top * 0.36m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)})" : null;
+                            <td class="text-end num"><a href="@Model.DayHref(r.Days[i], rep.RepId, null)" style="@shade" aria-label="@rep.Name, @Day(r.Days[i]), @ReportModel.Show(c, Model.Metric)">@(c.Active > 0 || v > 0 ? ReportModel.Show(c, Model.Metric) : "–")</a></td>
+                        }
+                        <td class="text-end num"><b>@ReportModel.Show(rep.Total, Model.Metric)</b></td></tr>
+                }
+            }
+            @if (r.Groups.Count == 0) {<tr><td colspan="@(r.Days.Count + 2)" class="empty">Chưa có chuyên viên nào trong phạm vi bạn được xem.</td></tr>}
+            </tbody>
+            @if (r.Groups.Count > 1)
+            {
+                <tfoot><tr><th scope="row">@r.ScopeName</th>@foreach (var d in r.DayRows) {<th scope="row" class="text-end num">@ReportModel.Show(d.Cell, Model.Metric)</th>}<th scope="row" class="text-end num">@ReportModel.Show(r.Total, Model.Metric)</th></tr></tfoot>
+            }
+        </table>
+    </div>
+</section>
+
+<details class="dr-h card-b">
+    <summary>Cách tính các số này</summary>
+    <dl>
+        <dt>Số bao</dt><dd>Tổng số bao trên phiếu đơn đã vào sổ, bỏ phiếu đã hủy, tính theo ngày giờ Việt Nam. Cộng các ngày của một tuần bằng số tuần ở màn Diễn biến.</dd>
+        <dt>So tuần trước</dt><dd>So với cùng thứ của tuần trước. Hôm nay chỉ so đến cùng giờ.</dd>
+        <dt>Có bán</dt><dd>Số phiếu đơn bán được hàng chia cho tổng số phiếu đơn.</dd>
+        <dt>Điểm rải</dt><dd>Số điểm bán khác nhau có lấy hàng trong ngày. Dòng cộng đếm mỗi điểm một lần cho cả khoảng, không cộng dồn.</dd>
+        <dt>Điểm mới</dt><dd>Điểm bán chuyên viên thêm trong ngày.</dd>
+        <dt>Nhập</dt><dd>Số bao chuyên viên nhận từ nhà phân phối, cộng từ phiếu nhận hàng.</dd>
+        <dt>Triệu đồng</dt><dd>Doanh thu: số bao nhân giá bán trên phiếu đơn.</dd>
+        <dt>Người</dt><dd>Số chuyên viên có ghi phiếu đơn hoặc phiếu nhận trong ngày trên tổng số người.</dd>
+    </dl>
+</details>

@@ -1,0 +1,9 @@
+@model (FieldSalesDms.Web.Services.ReportTemplateDefinition T, string Company, string RepName, string Area, int Year, int Month)
+@* Đầu trang bản giấy theo Mẫu báo cáo: hai khối trái/phải, tiêu đề, người và khoảng ngày *@
+@{ var last = DateTime.DaysInMonth(Model.Year, Model.Month); }
+<div class="pp-h">
+    <div>@foreach (var l in Model.T.LeftHeader) {<b>@l.Replace("{CompanyName}", Model.Company)</b><br />}</div>
+    <div class="text-end">@foreach (var l in Model.T.RightHeader) {<b>@l</b><br />}</div>
+</div>
+<p class="pp-t">@Model.T.Title</p>
+<p class="pp-m">Tên nhân viên: <b>@Model.RepName</b> · Khu vực: @(Model.Area == "" ? "chưa phân công" : Model.Area) · Từ ngày 01/@Model.Month.ToString("00") đến ngày @last/@Model.Month.ToString("00")/@Model.Year</p>

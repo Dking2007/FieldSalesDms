@@ -1,0 +1,57 @@
+@model FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.DetailView
+@inject IClock Clock
+@{
+    var v = Model.Visit;
+    var url = FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.Route;
+}
+<div class="visit-detail">
+    @if (Model.Done is { } done) { <div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div> }
+    <h2 class="h5">@v.OutletName</h2>
+    <p class="muted">@v.RepName · @v.BranchName · @Clock.ToLocal(v.VisitedAtUtc).ToString("HH:mm dd/MM/yyyy")</p>
+    <p>
+        @if (v.IsCancelled) { <span class="tag bad">Đã hủy</span> }
+        else { <span class="tag @(v.Result == VisitResult.Sold ? "ok" : "")">@(v.Result == VisitResult.Sold ? "Có bán" : "Không bán")</span> }
+        @foreach (var f in VisitFlagLabels.All(v.Flags, v.Mode, v.Status)) { <span class="tag warn">@f</span> }
+        @if (v.DayClosed) { <span class="tag">Đã chốt ngày</span> }
+    </p>
+    @if (v.PhotoId is { } photo) { <a href="/photos/@photo" target="_blank" rel="noopener"><figure class="tc-ph"><img src="/photos/@photo" alt="Ảnh xác nhận ở @v.OutletName" loading="lazy" /><figcaption>@Clock.ToLocal(v.VisitedAtUtc).ToString("HH:mm dd/MM/yyyy")<br />@v.RepName</figcaption></figure></a> }
+    <dl class="sum">
+        <div><dt>Vị trí</dt><dd>@VisitService.LocationLabel(v.Mode, v.Latitude, v.DistanceMeters, Model.Radius)</dd></div>
+        @if (v.ReasonName is { } why) { <div><dt>Lý do không bán</dt><dd>@why</dd></div> }
+        @foreach (var l in v.Lines) { <div><dt>@l.Product</dt><dd>@l.Quantity.ToString("N0") @l.Unit · @l.Amount.ToString("N0") đ</dd></div> }
+        @if (v.Lines.Count > 0) { <div class="tot"><dt>Tổng tiền</dt><dd>@v.TotalAmount.ToString("N0") đ</dd></div> }
+        @if (v.Note is { } note) { <div><dt>Ghi chú</dt><dd>@note</dd></div> }
+        @if (v.CancelReason is { } cr) { <div><dt>Lý do hủy</dt><dd>@cr</dd></div> }
+    </dl>
+    @if (Model.Error is { } err) { <div class="alert alert-danger py-2" role="alert">@err</div> }
+    @if (Model.CanCorrect && !v.IsCancelled && v.Status == VisitStatus.NeedsFix && v.FixReason == NeedsFixReason.DayClosed)
+    {
+        <form method="post" action="@url?handler=Resolve&id=@v.Id" hx-post="@url?handler=Resolve&id=@v.Id" hx-target="#vd" class="mb-3">
+            <label class="form-label" for="rs-@v.Id">Phiếu đến sau khi ngày đã chốt. Lý do nhận vào sổ</label>
+            <input class="form-control" id="rs-@v.Id" name="reason" maxlength="500" required />
+            <button class="btn btn-primary mt-2">Nhận vào sổ</button>
+        </form>
+    }
+    @if (Model.CanCorrect && !v.IsCancelled && v.DayClosed)
+    {
+        <partial name="_VisitCorrect" model="Model" />
+    }
+    else if (!Model.CanCorrect && v.DayClosed)
+    {
+        <p class="muted">Phiếu của ngày đã chốt chỉ Bộ phận tổng hợp hoặc Trưởng phòng sửa được.</p>
+    }
+    @if (Model.History.Count > 0)
+    {
+        <h3 class="h6 mt-3">Nhật ký sửa</h3>
+        <ul class="visit-log">
+            @foreach (var h in Model.History)
+            {
+                <li>
+                    <b>@Clock.ToLocal(h.AtUtc).ToString("HH:mm dd/MM")</b> @h.UserName ·
+                    @(h.Action switch { AuditAction.Insert => h.Entity == "VisitLine" ? "thêm dòng hàng" : "lập phiếu", AuditAction.Delete => "bỏ dòng hàng", _ => h.Entity == "VisitLine" ? "sửa dòng hàng" : "sửa phiếu" })
+                    @if (h.Reason is { } reason) { <span> · Lý do: @reason</span> }
+                </li>
+            }
+        </ul>
+    }
+</div>

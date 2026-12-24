@@ -1,0 +1,63 @@
+@page "/field/chot-ngay"
+@model FieldSalesDms.Web.Pages.Field.ChotNgayModel
+@inject IClock Clock
+@{
+    var s = Model.S;
+    ViewData["Back"] = "/field";
+    ViewData["BackText"] = "Hôm nay";
+    ViewData["Title"] = $"Chốt ngày {s.Date:dd/MM}";
+    ViewData["Sub"] = VisitService.DayLabel(s.Date, Model.Today);
+}
+<section class="f-card">
+    <dl class="f-dl f-sumlist">
+        <dt>Phiếu đơn</dt><dd class="num">@s.VisitCount (@s.SoldCount bán, @s.NotSoldCount không)</dd>
+        <dt>Hàng nhận</dt><dd class="num">@s.ReceivedQty.ToString("N0") bao</dd>
+        <dt>Hàng bán</dt><dd class="num">@s.SoldQty.ToString("N0") bao</dd>
+        <dt>Doanh thu</dt><dd class="num">@s.Revenue.ToString("N0") đ</dd>
+    </dl>
+</section>
+@if (s.ClosingStock.Count > 0)
+{
+    <section class="f-card">
+        <dl class="f-dl f-sumlist">
+            @foreach (var l in s.ClosingStock)
+            {
+                <dt>Tồn @l.Name</dt>
+                @if (l.Quantity <= 0) { <dd class="num f-out">0 · hết</dd> } else { <dd class="num">@l.Quantity.ToString("N0") bao</dd> }
+            }
+        </dl>
+    </section>
+}
+@if (s.IsClosed)
+{
+    <p class="f-closed"><partial name="_Icon" model="@("check")" /> Đã chốt lúc @Clock.ToLocal(s.ClosedAt!.Value).ToString("HH:mm")</p>
+    <p class="f-note mt-2">Sau khi chốt không sửa hay hủy được phiếu của ngày này. Cần sửa thì báo Bộ phận tổng hợp.</p>
+    <a class="btn btn-primary f-big w-100 mt-2" href="/field">Về Hôm nay</a>
+}
+else
+{
+    @if (s.NeedsFixCount > 0) { <a class="f-alert" href="/field/lich-su">@DayCloseService.NeedsFixMessage(s.NeedsFixCount). Mở Lịch sử để sửa.</a> }
+    @if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+    <p class="f-alert" data-close-pending hidden></p>
+    <form method="post" class="f-visit" data-close-form>
+        <input type="hidden" name="ngay" value="@s.Date.ToString("yyyy-MM-dd")" />
+        <input type="hidden" name="Signature" data-sign-value />
+        <input type="hidden" name="Pending" value="0" data-pending-value />
+        <input type="hidden" name="Lat" /><input type="hidden" name="Lng" /><input type="hidden" name="Acc" />
+        <h2 class="f-lb">Ký tay xác nhận</h2>
+        <div class="f-sign">
+            <canvas data-sign width="600" height="200" aria-label="Ô ký tay"></canvas>
+            <button type="button" class="btn btn-outline-secondary f-sign-x" data-sign-clear>Xóa</button>
+            <small class="f-sign-hint" aria-hidden="true">Ký tay vào khung</small>
+        </div>
+        <p class="f-err" data-sign-err hidden>@DayCloseService.NeedSignature</p>
+        <div class="f-foot"><button type="submit" class="btn btn-primary f-big" data-close-save><partial name="_Icon" model="@("check")" />Xác nhận chốt ngày</button></div>
+    </form>
+}
+@section Scripts {
+    @if (!s.IsClosed)
+    {
+        <script src="~/js/geo.js" asp-append-version="true"></script>
+        <script src="~/js/signature.js" asp-append-version="true"></script>
+    }
+}

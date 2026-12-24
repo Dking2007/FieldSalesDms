@@ -1,0 +1,62 @@
+@page "/admin/tra-cuu/phieu-don"
+@model FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel
+@inject IClock Clock
+@inject PermissionService Perms
+@{
+    ViewData["Title"] = "Tra cứu phiếu đơn";
+    ViewData["Sub"] = "Phiếu đã chốt ngày chỉ sửa được khi có lý do, hàng trên tay tự tính lại.";
+    var c = Model.Counts;
+    (string? Key, string Text, int Count)[] quick = [(null, "Tất cả", c.All), ("co-ban", "Có bán", c.Sold), ("xa", "Xa điểm bán", c.Far), ("nhap-bu", "Nhập bù", c.Backfilled), ("can-sua", "Cần sửa", c.NeedsFix)];
+}
+@section Tools {@if (await Perms.HasAsync(User, Perm.AuditView)) {<a class="btn btn-outline-primary" href="/admin/audit"><partial name="_Icon" model="@("history")" /> Nhật ký sửa đổi</a>}}
+<form method="get" class="bar filters tc-f" action="@FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.Route">
+    <label class="visually-hidden" for="from">Từ ngày</label>
+    <input class="form-control" type="date" id="from" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" />
+    <label class="visually-hidden" for="to">Đến ngày</label>
+    <input class="form-control" type="date" id="to" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" />
+    @if (Model.Branches.Count > 1)
+    {
+        <select class="form-select" name="phanHieu" aria-label="Phân hiệu">
+            <option value="">Tất cả phân hiệu</option>
+            @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option> }
+        </select>
+    }
+    <select class="form-select" name="cv" aria-label="Chuyên viên">
+        <option value="">Mọi chuyên viên</option>
+        @foreach (var (id, name) in Model.Reps) { <option value="@id" selected="@(Model.RepId == id)">@name</option> }
+    </select>
+    <select class="form-select" name="flag" aria-label="Cờ">
+        <option value="">Mọi cờ</option>
+        @foreach (var (flag, label) in VisitFlagLabels.Choices) { <option value="@flag" selected="@(Model.Flag == flag)">@label</option> }
+    </select>
+    <label class="form-check m-0 align-self-center"><input class="form-check-input" type="checkbox" name="huy" value="true" checked="@Model.IncludeCancelled" /> Gồm phiếu đã hủy</label>
+    <button class="btn btn-primary">Xem</button>
+</form>
+<nav class="chips" aria-label="Lọc nhanh">
+    @foreach (var (k, text, n) in quick) {<a href="@Model.Link(k)" aria-current="@(Model.Quick == k && (k is not null || Model.Flag is null) ? "true" : null)">@text <small class="num">@n.ToString("N0")</small></a>}
+</nav>
+<div class="rv visit-wrap">
+    <section class="card-t ovx">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Giờ</th><th scope="col">Điểm bán</th><th scope="col">Chuyên viên</th><th scope="col">Kết quả</th><th scope="col" class="text-end">Tiền</th></tr></thead>
+            <tbody>
+                @if (Model.Rows.Count == 0) { <tr><td colspan="5" class="muted">Không có phiếu nào trong khoảng này.</td></tr> }
+                @foreach (var r in Model.Rows)
+                {
+                    <tr class="@(r.IsCancelled ? "muted" : "") @(Model.Current?.Visit.Id == r.Id ? "on" : "")">
+                        <td class="num"><a href="@Model.Link(Model.Quick, Model.Quick == "xa" ? null : Model.Flag, r.Id)" hx-get="@(FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.Route)?handler=Detail&id=@r.Id" hx-target="#vd" hx-push-url="false">@Clock.ToLocal(r.VisitedAtUtc).ToString(Model.From == Model.To ? "HH:mm" : "HH:mm dd/MM")</a></td>
+                        <td><span class="tc-o">@if (r.PhotoId is { } ph) {<img src="/photos/@ph/thumb" alt="" loading="lazy" />} else {<i>Chưa có ảnh</i>}<b>@r.OutletName</b></span></td>
+                        <td>@r.RepName<small class="d-block muted">@r.BranchName</small></td>
+                        <td><span class="tag @(r.IsCancelled ? "" : r.Quantity > 0 ? "ok" : "bad")">@(r.IsCancelled ? "Đã hủy" : r.Quantity > 0 ? $"Bán {r.Quantity:N0} bao" : r.ResultLabel)</span>@foreach (var f in r.FlagLabels) { <span class="tag warn">@f</span> }</td>
+                        <td class="text-end num">@(r.Amount > 0 ? r.Amount.ToString("N0") : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <partial name="_Pager" model='(Model.PageNo, Model.Pages, Model.Total, "phiếu")' />
+    </section>
+    <section id="vd" class="card-b" aria-live="polite">
+        @if (Model.Current is { } cur) { <partial name="_VisitDetail" model="cur" /> }
+        else { <p class="muted m-0">Chọn một phiếu trong bảng để xem chi tiết.</p> }
+    </section>
+</div>

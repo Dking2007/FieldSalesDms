@@ -1,0 +1,19 @@
+@model (IReadOnlyList<Presence> Rows, Func<DateTime, DateTime> ToLocal)
+@{ var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN"); }
+<h2>@(Model.Rows.Count > 0 ? Model.Rows[0].OutletName : "") <small class="muted">@Model.Rows.Count lần có mặt</small></h2>
+<table class="table table-sm align-middle m-0 presences">
+    <thead><tr><th scope="col">Ngày giờ</th><th scope="col">Điểm bán</th><th scope="col">Kết quả</th><th scope="col" class="text-end">Doanh thu</th><th scope="col">Ảnh</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model.Rows)
+    {
+        <tr data-visit="@p.VisitId">
+            <td class="num">@Model.ToLocal(p.AtUtc).ToString("dd/MM HH:mm")@if (p.Backfilled) {<small class="muted d-block">nhập bù</small>}</td>
+            <td>@p.OutletName</td>
+            <td>@(p.Result == VisitResult.Sold ? $"Bán {p.Quantity.ToString("N0", vi)} bao" : "Không bán")</td>
+            <td class="text-end num">@p.Amount.ToString("N0", vi)</td>
+            <td>@if (p.PhotoUrl is { } u) {<a href="@u" target="_blank" rel="noopener"><img src="@u" alt="Ảnh phiếu" width="56" height="42" loading="lazy" class="thumb" /></a>}</td>
+        </tr>
+    }
+    @if (Model.Rows.Count == 0) {<tr><td colspan="5" class="empty">Không có lần nào trong tháng.</td></tr>}
+    </tbody>
+</table>

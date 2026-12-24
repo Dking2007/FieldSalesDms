@@ -1,0 +1,28 @@
+@page "/field/thong-bao"
+@model FieldSalesDms.Web.Pages.Field.Notices.IndexModel
+@inject IClock Clock
+@{
+    ViewData["Back"] = "/field/toi";
+    ViewData["BackText"] = "Tôi";
+    ViewData["Title"] = "Thông báo";
+    ViewData["Sub"] = "Từ văn phòng";
+}
+@if (Model.Items.Count == 0)
+{
+    <div class="f-empty-box"><partial name="_Icon" model="@("bell")" /><b>Chưa có thông báo nào</b><span>Văn phòng gửi thông báo mới thì hiện ở đây và trên màn Hôm nay.</span></div>
+}
+else
+{
+<ul class="f-notices">
+    @foreach (var n in Model.Items)
+    {
+        <li>
+            <a href="/field/thong-bao/@n.Id" class="@(n.Viewed ? "" : "unread")">
+                <span class="f-nt-kind">@NoticeLabels.Type(n.Type)@(n.RequireAck ? ", bắt buộc xác nhận" : "")</span>
+                <b>@n.Title</b>
+                <small>@Clock.ToLocal(n.PublishedAtUtc).ToString("dd/MM HH:mm")@(n.RequireAck && !n.Acknowledged ? " · chưa bấm Đã hiểu" : n.Viewed ? "" : " · chưa đọc")</small>
+            </a>
+        </li>
+    }
+</ul>
+}

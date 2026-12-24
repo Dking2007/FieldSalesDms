@@ -1,0 +1,57 @@
+@page "/field"
+@model FieldSalesDms.Web.Pages.Field.IndexModel
+@inject IClock Clock
+@{
+    var now = Clock.ToLocal(Clock.UtcNow);
+    string[] days = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    var given = (User.FindFirst("full_name")?.Value ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+    if (given?.StartsWith('(') == true) given = null; // tên kiểu "Chuyên viên (demo)": không chào bằng chữ trong ngoặc
+    ViewData["Title"] = given is null ? "Hôm nay" : $"Chào {given}";
+    ViewData["Kicker"] = $"{days[(int)now.DayOfWeek]}, {now:dd/MM}";
+}
+<partial name="_NoticeStrip" model="Model.UnviewedNotices" />
+<div id="near" data-geo-load="/field/gan-day" data-geo-always aria-live="polite"></div>
+<section class="f-stats" aria-label="Số liệu hôm nay">
+    <div><b class="num" data-stat="visited">@Model.VisitedCount</b><small>điểm đã ghé</small></div>
+    <div><b class="num" data-stat="sold">@Model.SoldQty.ToString("N0")</b><small>bao đã bán</small></div>
+    <div><b class="num" data-stat="held">@Model.HeldQty.ToString("N0")</b><small>bao trên tay</small></div>
+</section>
+<partial name="_MonthStrip" model="Model.Month" />
+@if (Model.SupplementCount > 0)
+{
+    <a class="f-alert f-sup-badge f-banner" href="/field/bo-sung" aria-label="Cần bổ sung (@Model.SupplementCount)"><partial name="_Icon" model="@("clip")" /><span>Cần bổ sung</span><i class="f-count-dot">@Model.SupplementCount</i></a>
+}
+@if (Model.SettlementToSign is { } sign)
+{
+    <a class="f-alert" href="/field/kiem-ke?thang=@($"{sign.Year}-{sign.Month:00}")">Đối chiếu tháng @sign.Month.ToString("00")/@sign.Year chờ bạn ký xác nhận.</a>
+}
+@if (Model.NeedsFixCount > 0)
+{
+    <a class="f-alert" href="/field/lich-su">@Model.NeedsFixCount phiếu cần sửa số. Mở Lịch sử để sửa.</a>
+}
+<div class="f-acts">
+    <a class="f-act pri" href="/field/phieu-don"><partial name="_Icon" model="@("receipt")" />Phiếu đơn<small>Điểm mới hoặc điểm khác</small></a>
+    <a class="f-act" href="/field/hang/nhap-hang"><partial name="_Icon" model="@("truck")" />Nhận hàng<small>Từ nhà phân phối</small></a>
+</div>
+<h2 class="f-lb f-sect"><span>Nên ghé hôm nay</span>@if (Model.Outlets.Count > 0)
+    {
+        <span>@Model.Outlets.Count(o => o.Status != TodayStatus.NotVisited)/@Model.Outlets.Count đã ghé</span>
+    }</h2>
+<div id="today" data-geo-load="/field?handler=List" data-geo-ping aria-live="polite">
+    <partial name="_TodayList" model="Model.Outlets" />
+</div>
+<div class="f-more">
+    <a href="/field/nhap-bu">Nhập bù lượt ghé</a>
+    <a href="/field/lich-su">Lịch sử phiếu</a>
+</div>
+@if (Model.ClosedAtUtc is { } closed)
+{
+    <p class="f-closed"><partial name="_Icon" model="@("check")" /> Đã chốt lúc @Clock.ToLocal(closed).ToString("HH:mm")</p>
+}
+else
+{
+    <a class="f-btn-out" href="/field/chot-ngay"><partial name="_Icon" model="@("pen")" />Chốt ngày</a>
+}
+@section Scripts {
+    <script src="~/js/geo.js" asp-append-version="true"></script>
+}

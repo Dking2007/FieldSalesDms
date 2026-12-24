@@ -1,0 +1,4 @@
+@page "/admin/s/{slug}"
+@model FieldSalesDms.Web.Pages.Admin.SectionModel
+@{ ViewData["Title"] = Model.Item.Title; }
+<partial name="_Soon" model="Model.Item" />

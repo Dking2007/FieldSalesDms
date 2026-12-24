@@ -1,0 +1,39 @@
+@model FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.HoSo
+@{
+    var issues = Enum.GetValues<ComplianceIssue>().Where(i => Model.All.Any(x => x.Issue == i) || i <= ComplianceIssue.SettlementOpen).ToList();
+}
+<section class="card-b" aria-label="Theo phân hiệu">
+    <h2>Hồ sơ thiếu theo phân hiệu, @Model.Period.Label</h2>
+    <p class="muted">Số dòng còn thiếu từng loại. "Sạch hồ sơ" là phần chuyên viên không thiếu chứng từ nào trong kỳ.</p>
+    @if (Model.BranchRows.Count == 0) {<p class="muted m-0">Chưa có chuyên viên nào trong phạm vi.</p>}
+    else
+    {
+        <div class="table-responsive">
+            <table class="table kpi-heat align-middle">
+                <thead><tr>
+                    <th scope="col">Phân hiệu</th>
+                    @foreach (var i in issues) {<th scope="col" class="kh">@ComplianceText.Label(i)</th>}
+                    <th scope="col" class="kh">Sạch hồ sơ</th>
+                    <th scope="col" class="kh">Đối chiếu tháng @Model.SettlementMonth.Month.ToString("00") đã duyệt</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var b in Model.BranchRows)
+                    {
+                        var pct = b.Reps == 0 ? 100 : (int)Math.Round(100m * b.CleanReps / b.Reps);
+                        <tr>
+                            <th scope="row">@b.Name <small class="muted">@b.Reps người</small></th>
+                            @foreach (var i in issues)
+                            {
+                                var n = b.Counts.GetValueOrDefault(i);
+                                <td class="hcell @IndexModel.HeatOf(n)">@(n == 0 ? "–" : n.ToString("N0"))</td>
+                            }
+                            <td class="hcell @IndexModel.CleanHeat(pct)">@pct%</td>
+                            <td class="hcell">@(b.Settlement is { } s ? $"{s.Approved}/{s.Total}" : "–")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

@@ -1,0 +1,16 @@
+@model (int Year, int Month, SessionReceiptBatch Batch, int RefreshSeconds)
+@inject IClock Clock
+<section class="card-b" id="ses-receipts" aria-label="Vừa nhận hàng" aria-live="polite"
+         hx-get="/admin/phien-thang/@Model.Year/@Model.Month?handler=Receipts" hx-trigger="every @(Model.RefreshSeconds)s" hx-swap="outerHTML">
+    <h2>Vừa nhận hàng</h2>
+    @if (Model.Batch.Items.Count == 0) {<p class="muted m-0">Chưa có phiếu nhận nào trong tháng.</p>}
+    else
+    {
+        <ul class="list-unstyled m-0 ses-rc">
+            @foreach (var r in Model.Batch.Items)
+            {
+                <li><small class="muted num">@Clock.ToLocal(r.ReceivedAtUtc).ToString("dd/MM HH:mm")</small><span><b>@r.RepName</b> nhận ở @r.Distributor</span><b class="num">@r.Qty.ToString("N0") bao</b></li>
+            }
+        </ul>
+    }
+</section>

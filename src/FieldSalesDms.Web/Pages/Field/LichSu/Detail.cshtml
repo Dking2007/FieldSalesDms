@@ -1,0 +1,52 @@
+@page "/field/lich-su/{id:int}"
+@model FieldSalesDms.Web.Pages.Field.LichSu.DetailModel
+@inject IClock Clock
+@{
+    var v = Model.V;
+    ViewData["Back"] = "/field/lich-su";
+    ViewData["BackText"] = "Lịch sử";
+    ViewData["Title"] = "Phiếu đơn";
+    ViewData["Sub"] = v.OutletName;
+}
+<section class="f-card">
+    <div class="f-tags mb-2">
+        @if (v.IsCancelled) { <span class="tag bad">Đã hủy</span> }
+        else { <span class="tag @(v.Result == VisitResult.Sold ? "ok" : "")">@(v.Result == VisitResult.Sold ? "Có bán" : "Không bán")</span> }
+        @if (v.Mode == EntryMode.Backfilled) { <span class="tag warn">@VisitFlagLabels.Backfilled</span> }
+        @if (v.Status == VisitStatus.NeedsFix && !v.IsCancelled) { <span class="tag bad">@VisitFlagLabels.NeedsFix</span> }
+        @foreach (var flag in VisitFlagLabels.List(v.Flags)) { <span class="tag warn">@flag</span> }
+    </div>
+    <dl class="f-dl">
+        <dt>Giờ ghé</dt><dd>@Clock.ToLocal(v.VisitedAtUtc).ToString("HH:mm, dd/MM/yyyy")</dd>
+        <dt>Vị trí</dt><dd>@VisitService.LocationLabel(v.Mode, v.Latitude, v.DistanceMeters, Model.Radius)</dd>
+        @if (v.Result == VisitResult.NotSold) { <dt>Lý do</dt><dd>@v.ReasonName</dd> }
+        @if (v.Note is { } note) { <dt>Ghi chú</dt><dd>@note</dd> }
+        @if (v.IsCancelled) { <dt>Lý do hủy</dt><dd>@v.CancelReason</dd> }
+    </dl>
+    @if (v.Lines.Count > 0)
+    {
+        <ul class="f-lines">
+            @foreach (var l in v.Lines) { <li><span>@l.Product</span><b class="num">@l.Quantity.ToString("N0") @l.Unit</b></li> }
+            <li class="sum"><span>Tổng tiền</span><b class="num">@v.TotalAmount.ToString("N0") đ</b></li>
+        </ul>
+    }
+    @if (v.PhotoId is { } pid) { <img class="f-cam-pic mt-2" src="/photos/@pid/thumb" alt="Ảnh xác nhận của phiếu" loading="lazy" /> }
+</section>
+@if (Model.Error is { } err) { <p class="f-err" role="alert">@err</p> }
+@if (Model.CanEdit)
+{
+    <a class="btn btn-primary f-big w-100" href="/field/phieu-don/@v.OutletId?sua=@v.Id">@(v.Status == VisitStatus.NeedsFix ? "Sửa số bao" : "Sửa phiếu")</a>
+    <details class="f-cancel mt-2">
+        <summary class="btn btn-outline-danger f-big w-100">Hủy phiếu này</summary>
+        <form method="post" asp-page-handler="Cancel" asp-route-id="@v.Id" class="mt-2">
+            <label class="form-label" for="reason">Lý do hủy</label>
+            <input class="form-control form-control-lg" id="reason" name="reason" maxlength="500" placeholder="Ví dụ: lập nhầm điểm" />
+            <button class="btn btn-danger f-big w-100 mt-2">Xác nhận hủy</button>
+        </form>
+    </details>
+}
+else if (!v.IsCancelled)
+{
+    <p class="f-note">@(v.FixReason == NeedsFixReason.DayClosed ? VisitService.WaitingOffice : DayCloseService.ClosedMessage(v.BusinessDate))</p>
+}
+<a class="btn btn-outline-primary f-big w-100 mt-2" href="/field/lich-su">Về Lịch sử</a>

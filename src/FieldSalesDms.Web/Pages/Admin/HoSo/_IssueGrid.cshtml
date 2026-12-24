@@ -1,0 +1,90 @@
+@model FieldSalesDms.Web.Pages.Admin.HoSo.IndexModel
+@using FieldSalesDms.Web.Pages.Admin.HoSo
+@{
+    var m = Model;
+    var people = m.Grid.Count;
+    var onePerson = m.RepId is { } sel ? m.Grid.FirstOrDefault(g => g.RepId == sel)?.RepName : null;
+}
+@if (m.All.Count == 0)
+{
+    <section class="card-b"><p class="m-0"><partial name="_Icon" model="@("check")" /> Không còn hồ sơ thiếu trong kỳ này.</p></section>
+    return;
+}
+<div class="hs2">
+<section class="card-b" aria-label="Chứng từ từng ngày">
+    <h2>@m.All.Count hồ sơ còn thiếu, tập trung ở @people người</h2>
+    @if (m.GridDays.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="hs-grid">
+                <thead><tr><th scope="col"><span class="visually-hidden">Chuyên viên</span></th>@foreach (var d in m.GridDays) {<th scope="col" title="@WeekMath.DayLabel(d)">@d.Day</th>}<th scope="col" title="Tổng số hồ sơ, gồm cả hồ sơ theo tháng và điểm bán">Thiếu</th></tr></thead>
+                <tbody>
+                    @foreach (var row in m.Grid.OrderByDescending(g => g.Count))
+                    {
+                        <tr class="@(m.RepId == row.RepId ? "on" : "")">
+                            <th scope="row"><a href="@m.Link(rep: row.RepId)" title="@row.BranchName">@row.RepName</a></th>
+                            @foreach (var d in m.GridDays)
+                            {
+                                var cls = row.Days.TryGetValue(d, out var sev) ? (sev == ComplianceSeverity.Missing ? "miss" : "rev") : "ok";
+                                var label = cls switch { "miss" => "Thiếu", "rev" => "Cần xem lại", _ => "Đủ" };
+                                <td class="hs-c @cls" title="@row.RepName · @d.ToString("dd/MM") · @label">@if (cls != "ok") {<a href="@m.Link(rep: row.RepId)" aria-label="@row.RepName ngày @d.ToString("dd/MM"): @label">!</a>}</td>
+                            }
+                            <td class="num">@row.Count</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (m.RepsTotal > people) {<p class="muted small mt-2 mb-0">@(m.RepsTotal - people) người còn lại đủ chứng từ.</p>}
+    <p class="hs-legend muted mb-0"><i class="ok"></i> Đủ <i class="rev"></i> Cần xem lại <i class="miss"></i> Thiếu</p>
+</section>
+
+<section class="card-b" aria-label="Danh sách hồ sơ thiếu">
+    <div class="bar mb-2"><h2 class="m-0">@(onePerson is null ? "Tất cả hồ sơ" : onePerson), @m.Items.Count dòng</h2>@if (m.RepId is not null || m.Level is not null) {<a href="@m.Link(clearRep: true, clearLevel: true)">Bỏ lọc người, mức</a>}</div>
+    <nav class="chips hs-chips" aria-label="Lọc loại">
+        <a href="@m.Link(clearIssue: true)" aria-current="@(m.Issue is null ? "true" : null)">Mọi loại</a>
+        @foreach (var g in m.All.GroupBy(i => i.Issue).OrderBy(g => g.Key))
+        {
+            <a href="@m.Link(issue: g.Key)" aria-current="@(m.Issue == g.Key ? "true" : null)">@ComplianceText.Label(g.Key) <small>@g.Count()</small></a>
+        }
+    </nav>
+    <form method="post" asp-page-handler="Request" hx-post="@(m.Link())&handler=Request" hx-target="#hs" hx-select="#hs" hx-swap="outerHTML" id="hs-req">
+        @if (m.CanManage) {<label class="hs-all"><input class="form-check-input" type="checkbox" data-check-all /> Chọn tất cả</label>}
+        <div class="hs-list">
+            @foreach (var i in m.Items.Take(IndexModel.ListMax))
+            {
+                <div class="hs-it">
+                    @if (m.CanManage) {<span>@if (i.OpenRequestId is null) {<input class="form-check-input" type="checkbox" name="pick" value="@ComplianceItemRef.Of(i).Encode()" aria-label="Chọn @i.RepName, @i.Title" />}</span>}
+                    @if (m.Photos.TryGetValue(i.EntityType + i.EntityId, out var photo)) {<a href="/photos/@photo" target="_blank" rel="noopener"><img src="/photos/@photo/thumb" alt="Ảnh @i.Title" loading="lazy" /></a>}
+                    else {<span class="hs-no">@(i.EntityType is "Visit" or "StockReceipt" ? "Chưa có ảnh" : "Chưa nộp")</span>}
+                    <div><b>@ComplianceText.Label(i.Issue)</b><p>@i.Title. @i.Detail</p>
+                        <small>@i.RepName, @i.BranchName@(i.Date is { } dt ? $" · ngày {dt:d/M}" : "")</small>
+                        @if (i.Severity == ComplianceSeverity.Review) {<span class="tag warn">Cần xem lại</span>}
+                        @if (i.OpenRequestId is { } rid) {<a class="tag info" href="@m.Link("da-yeu-cau", filter: "tat-ca", id: rid)">Đã gửi yêu cầu</a>}</div>
+                </div>
+            }
+        </div>
+        @if (m.Items.Count > IndexModel.ListMax) {<p class="muted">Đang hiện @IndexModel.ListMax trên @m.Items.Count dòng. Bấm tên chuyên viên trên lưới hoặc chọn loại để xem phần còn lại.</p>}
+        @if (m.CanManage)
+        {
+            <div class="hs-send">
+                <div class="flex-grow-1">
+                    <label class="form-label" for="hs-msg">Lời nhắn (bỏ trống thì dùng câu soạn sẵn)</label>
+                    <input id="hs-msg" name="loiNhan" class="form-control" maxlength="500" placeholder="Ví dụ: chụp lại ảnh khi ghé lần tới" />
+                </div>
+                <div>
+                    <label class="form-label" for="hs-due">Hạn bổ sung</label>
+                    <input id="hs-due" name="han" type="date" class="form-control" value="@m.DefaultDue.ToString("yyyy-MM-dd")" min="@m.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <button class="btn btn-primary" data-send>Gửi yêu cầu cho người đã chọn</button>
+            </div>
+        }
+        else
+        {
+            <p class="muted mt-2 mb-0">Bạn xem được hồ sơ; việc gửi yêu cầu bổ sung do Bộ phận tổng hợp làm.</p>
+        }
+    </form>
+</section>
+</div>
+<script src="~/js/ho-so.js" asp-append-version="true"></script>

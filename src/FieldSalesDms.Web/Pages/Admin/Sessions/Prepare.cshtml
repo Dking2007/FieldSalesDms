@@ -1,0 +1,101 @@
+@page "/admin/phien-thang/{year:int}/{month:int}/chuan-bi"
+@model FieldSalesDms.Web.Pages.Admin.Sessions.PrepareModel
+@{
+    var s = Model.Session;
+    ViewData["Title"] = $"Chuẩn bị phiên tháng {Model.Month}/{Model.Year}";
+    ViewData["Sub"] = s.PublishedAtUtc is null ? "Chưa phát hành" : "Đã phát hành";
+    ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Phiên tháng", "/admin/phien-thang"), (SessionLabels.Title(Model.Year, Model.Month), $"/admin/phien-thang/{Model.Year}/{Model.Month}") };
+    string Url(int step) => $"/admin/phien-thang/{Model.Year}/{Model.Month}/chuan-bi?buoc={step}";
+    var (py, pm) = MonthSessionService.Prev(Model.Year, Model.Month);
+}
+<nav class="ses-steps" aria-label="Các bước chuẩn bị">
+    @for (var i = 1; i <= 4; i++)
+    {
+        <a href="@Url(i)" class="@(i == Model.Step ? "on" : i < Model.Step ? "done" : "")" aria-current="@(i == Model.Step ? "step" : null)">@i · @PrepareModel.Steps[i - 1]</a>
+    }
+</nav>
+@if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+@if (Model.Locked) {<div class="alert alert-secondary">Phiên đã chốt, không sửa được.</div>}
+
+<section class="card-b p-3 ses-prep">
+    @switch (Model.Step)
+    {
+        case 1:
+            var lb = Model.LookBack!;
+            <h2 class="h5">Nhìn lại @lb.Title</h2>
+            <div class="stats">
+                <div class="stat"><span>Sản lượng đến hôm nay (bao)</span><b class="num">@lb.Summary.SoldQty.ToString("N0")</b><small class="muted">@lb.Summary.WorkingDayIndex/@lb.Summary.WorkingDayTotal ngày làm việc</small></div>
+                <div class="stat"><span>Dự kiến hết tháng (bao)</span><b class="num">@(lb.ProjectedQty?.ToString("N0") ?? "—")</b>
+                    @if (lb.Summary.SoldQtyLastYearFullMonth is { } full) {<small class="muted">Cùng tháng năm trước @full.ToString("N0")</small>}</div>
+                <div class="stat"><span>Hướng xử lý đạt</span><b class="num">@lb.DirectivesAchieved/@lb.DirectivesTotal</b></div>
+                <div class="stat"><span>Tồn chuyển sang (bao)</span><b class="num">≈ @lb.CarriedOverQty.ToString("N0")</b><small class="muted">@(lb.CarriedOverProvisional ? $"Tạm tính, chốt sau kiểm kê tháng {pm}" : "Theo kiểm kê đã duyệt")</small></div>
+            </div>
+            break;
+        case 2:
+            <h2 class="h5">Hướng xử lý</h2>
+            <p class="muted">Tối đa 5 hướng. Mỗi hướng có người lo (một vai trò, kèm phân hiệu nếu cần) và cách đo.</p>
+            @foreach (var d in s.Directives.OrderBy(x => x.Order))
+            {
+                <form method="post" asp-page-handler="Directive" asp-route-year="@Model.Year" asp-route-month="@Model.Month" class="ses-dform">
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <span class="ses-n">@d.Order</span>
+                    <partial name="_DirectiveFields" model="(d, Model)" />
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-primary" disabled="@Model.Locked">Lưu</button>
+                        @if (s.Status == SessionStatus.Preparing && s.PublishedAtUtc is null)
+                        {
+                            <button class="btn btn-outline-danger" formaction="?handler=DeleteDirective&id=@d.Id" formnovalidate>Bỏ</button>
+                        }
+                    </div>
+                </form>
+            }
+            @if (s.Directives.Count < MonthSessionService.MaxDirectives && !Model.Locked)
+            {
+                <form method="post" asp-page-handler="Directive" asp-route-year="@Model.Year" asp-route-month="@Model.Month" class="ses-dform">
+                    <span class="ses-n">+</span>
+                    <partial name="_DirectiveFields" model="((SessionDirective?)null, Model)" />
+                    <div><button class="btn btn-primary">Thêm hướng xử lý</button></div>
+                </form>
+            }
+            break;
+        case 3:
+            <h2 class="h5">Tham khảo theo phân hiệu</h2>
+            <p class="tag info">Chỉ để tham khảo, không giao xuống chuyên viên.</p>
+            @if (Model.Reference.Count == 0) {<p class="muted">Chưa có số liệu.</p>}
+            else
+            {
+                <div class="table-responsive"><table class="table align-middle st-table">
+                    <thead><tr><th scope="col">Phân hiệu</th><th scope="col" class="num">Cùng tháng năm trước</th><th scope="col" class="num">Bình quân 3 tháng gần nhất</th><th scope="col" class="num">Chuyên viên</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Reference)
+                        {
+                            <tr><td>@r.Branch</td><td class="num">@(r.SameMonthLastYear?.ToString("N0") ?? "—")</td><td class="num">@(r.Last3MonthAverage?.ToString("N0") ?? "—")</td><td class="num">@r.Reps</td></tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+            break;
+        default:
+            <h2 class="h5">Phát hành</h2>
+            <p>Phiên tháng @Model.Month/@Model.Year có @s.Directives.Count hướng xử lý.
+                @if (s.Status == SessionStatus.Preparing) {<span>Sau khi phát hành, phiên ở trạng thái Chuẩn bị và tự chuyển Đang chạy lúc 00:00 ngày 01/@Model.Month.ToString("00").</span>}
+                Chuyên viên thấy thẻ Đầu tháng trên điện thoại.</p>
+            <p class="muted">Tồn đầu phiên lấy từ kiểm kê tháng @pm/@py đã duyệt; nếu chưa chốt sổ tháng @pm, số tồn sẽ tự cập nhật khi chốt.</p>
+            <ol>
+                @foreach (var d in s.Directives.OrderBy(x => x.Order)) {<li>@d.Text — @Model.OwnerOf(d)</li>}
+            </ol>
+            @if (s.PublishedAtUtc is null && !Model.Locked)
+            {
+                <form method="post" asp-page-handler="Publish" asp-route-year="@Model.Year" asp-route-month="@Model.Month"
+                      data-confirm="Phát hành phiên tháng @Model.Month/@Model.Year? Mọi người sẽ thấy hướng xử lý.">
+                    <button class="btn btn-primary">Phát hành phiên</button>
+                </form>
+            }
+            else if (s.PublishedAtUtc is not null) {<p class="tag ok">Đã phát hành</p>}
+            break;
+    }
+</section>
+<div class="d-flex justify-content-between mt-3">
+    @if (Model.Step > 1) {<a class="btn btn-outline-primary" href="@Url(Model.Step - 1)">Quay lại</a>} else {<span></span>}
+    @if (Model.Step < 4) {<a class="btn btn-primary" href="@Url(Model.Step + 1)">Tiếp</a>}
+</div>

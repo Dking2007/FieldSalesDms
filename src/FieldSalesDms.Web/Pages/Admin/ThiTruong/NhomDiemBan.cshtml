@@ -1,0 +1,116 @@
+@page "/admin/thi-truong/nhom-diem-ban"
+@model FieldSalesDms.Web.Pages.Admin.ThiTruong.NhomDiemBanModel
+@using FieldSalesDms.Web.Pages.Admin.ThiTruong
+@{
+    var sg = Model.Segments;
+    ViewData["Title"] = "Nhóm điểm bán";
+    ViewData["Sub"] = sg.Year is { } y ? $"{IndexModel.Num(sg.Total)} điểm có mua trong 90 ngày tới hết tháng {sg.Month}/{y}, chia theo thói quen mua." : "Chia điểm bán theo thói quen mua, tính lại ngày 1 hằng tháng.";
+    var maxSeg = Math.Max(1, sg.Rows.Select(r => r.Outlets).DefaultIfEmpty(0).Max());
+    var maxGap = Math.Max(1, Model.Gaps.Select(g => g.Gap).DefaultIfEmpty(0).Max());
+    string W(double part, double max) => (part / max * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="mk">
+    <section class="card-b mb-3">
+        <h2>Năm nhóm theo thói quen mua</h2>
+        @if (sg.Year is null || sg.Total == 0)
+        {
+            <p class="mk-note m-0">Chưa đủ dữ liệu: cần ít nhất 30 điểm có mua trong 90 ngày, tính lại vào ngày 1 hằng tháng.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th scope="col">Nhóm</th><th scope="col">Đặc điểm</th><th scope="col" class="text-end">Bao mỗi tháng</th><th scope="col" class="text-end">Chu kỳ mua</th><th scope="col" class="text-end">Số điểm</th><th scope="col" style="width:28%">Tỷ trọng</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in sg.Rows)
+                        {
+                            <tr>
+                                <td><b>@r.Name</b></td>
+                                <td>@r.Description</td>
+                                <td class="text-end num">@(r.Outlets > 0 ? IndexModel.Num(r.MonthlyQty) : "–")</td>
+                                <td class="text-end num">@(r.CycleDays is { } c ? $"{Math.Round(c):0} ngày" : "chưa đủ dữ liệu")</td>
+                                <td class="text-end num"><b>@IndexModel.Num(r.Outlets)</b></td>
+                                <td><div class="d-flex gap-2 align-items-center"><span class="mk-bar flex-grow-1"><i style="width:@W(r.Outlets, maxSeg)%"></i></span><b class="num">@r.Share.ToString("0.#", IndexModel.Vi)%</b></div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card-b mb-3">
+        <h2>Nơi còn dư địa</h2>
+        <p class="muted small">@GapTopText(Model.Gaps.Count) có chênh lệch lớn nhất giữa sức mua ước tính và số đang bán, tính trên 90 ngày qua.</p>
+        @if (Model.Gaps.Count == 0)
+        {
+            <p class="mk-note m-0">Chưa đủ dữ liệu để ước tính sức mua theo xã, phường.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th scope="col">Xã, phường</th><th scope="col">Tỉnh</th><th scope="col" class="text-end">Điểm đang mua</th><th scope="col" class="text-end">Điểm chưa mua hoặc đã mất</th><th scope="col" class="text-end">Bao mỗi điểm mỗi tháng</th><th scope="col" class="text-end">Còn thiếu, bao mỗi tháng</th><th scope="col">Hướng</th><th scope="col" style="width:18%"></th></tr></thead>
+                    <tbody>
+                        @foreach (var g in Model.Gaps)
+                        {
+                            <tr>
+                                <td class="text-nowrap"><b>@g.Name</b></td>
+                                <td class="text-nowrap">@g.ProvinceName</td>
+                                <td class="text-end num">@g.ActiveOutlets</td>
+                                <td class="text-end num">@g.ProspectOrLost</td>
+                                <td class="text-end num" title="Trung bình trong tỉnh: @g.PeerQtyPerOutlet.ToString("0.#", IndexModel.Vi)">@g.QtyPerOutlet.ToString("0.#", IndexModel.Vi) <small class="muted">(tỉnh @g.PeerQtyPerOutlet.ToString("0.#", IndexModel.Vi))</small></td>
+                                <td class="text-end num"><b>@IndexModel.Num(g.Gap)</b></td>
+                                <td class="text-nowrap">@g.SuggestedAction</td>
+                                <td><span class="mk-bar d-block"><i style="width:@W(g.Gap, maxGap)%"></i></span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <div class="mk-2">
+        <section class="card-b">
+            <h2>Điểm có khả năng thôi mua</h2>
+            @if (Model.Churn.AsOf is not { } asOf || Model.Churn.Top.Count == 0)
+            {
+                <p class="mk-note m-0">Chưa đủ dữ liệu: tính lại vào ngày 1 hằng tháng cho các điểm có mua trong 90 ngày.</p>
+            }
+            else
+            {
+                <p class="muted small">Tính đến hết @asOf.ToString("dd/MM/yyyy"), khả năng thôi mua trong 60 ngày tới@(Model.Churn.Method == FieldSalesDms.Web.Services.Insights.ChurnService.Rule ? ", theo điểm sức khỏe vì chưa đủ ca để học" : "").</p>
+                @foreach (var c in Model.Churn.Top)
+                {
+                    <div class="mk-rk mk-ch">
+                        <span><a href="/admin/diem-ban/the/@c.OutletId">@c.OutletName</a></span>
+                        <span class="small muted">@string.Join(" · ", c.Reasons)</span>
+                        <b class="num">@Math.Round(c.Probability * 100)%</b>
+                    </div>
+                }
+            }
+        </section>
+        <section class="card-b">
+            <h2>Áp lực cạnh tranh</h2>
+            <p class="muted small">Lượt ghé không bán vì dùng hàng đối thủ hoặc chê giá, trên tổng lượt ghé 30 ngày qua.</p>
+            @foreach (var p in Model.Pressure)
+            {
+                <div class="mk-rk mk-pr"><span>@p.ProvinceName</span><span class="mk-bar"><i style="width:@W((double)p.Percent, 100)%;background:#C2410C"></i></span><b class="num">@p.Percent.ToString("0.#", IndexModel.Vi)%</b><span class="num small muted">@p.CompetitionVisits/@p.Visits lượt</span></div>
+            }
+            @if (Model.Pressure.Count == 0) {<p class="mk-note m-0">Chưa có lượt ghé trong 30 ngày qua.</p>}
+            <h2 class="mt-3">Mặt hàng hay lấy cùng nhau</h2>
+            @if (Model.Pairs.Count == 0)
+            {
+                <p class="muted small m-0">Chưa có cặp mặt hàng nào đủ 20 điểm cùng lấy và hay đi cùng nhau rõ rệt.</p>
+            }
+            @foreach (var p in Model.Pairs)
+            {
+                <p class="small m-0 py-1">Điểm lấy <b>@p.NameA</b> thường lấy thêm <b>@p.NameB</b>: @p.Both điểm lấy cả hai, gấp @p.Lift.ToString("0.0", IndexModel.Vi) lần mức ngẫu nhiên.</p>
+            }
+        </section>
+    </div>
+</div>
+@functions {
+    private static string GapTopText(int n) => n > 0 ? $"{n} xã, phường" : "Các xã, phường";
+}

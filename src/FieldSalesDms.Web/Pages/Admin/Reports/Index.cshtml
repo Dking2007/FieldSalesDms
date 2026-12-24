@@ -1,0 +1,86 @@
+@page "/admin/bao-cao/{kind:regex(^(theo-chuyen-vien|theo-phan-hieu|theo-san-pham|theo-ky|nhap-tai-cho|thuc-hien-ke-hoach)$)?}"
+@model FieldSalesDms.Web.Pages.Admin.Reports.IndexModel
+@{
+    ViewData["Title"] = "Báo cáo";
+    ViewData["Sub"] = "Chọn mẫu, xem trước, rồi xuất Excel đúng mẫu công ty.";
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var t = Model.Table;
+    string Cell(object? v, ColumnKind k) => v switch
+    {
+        null => "–",
+        decimal d when k == ColumnKind.Percent => d.ToString("0.#", vi),
+        decimal d when k == ColumnKind.Decimal => d.ToString("#,##0.##", vi),
+        decimal d => d.ToString("#,##0", vi),
+        int n => n.ToString("#,##0", vi),
+        _ => v.ToString() ?? "",
+    };
+}
+<partial name="_BranchFilter" model='new BranchChips(Model.Branches, Model.BranchId, "ph")' />
+<div class="rpts mb-3" role="list">
+    @foreach (var k in Enum.GetValues<ReportKind>())
+    {
+        <a role="listitem" class="rpt @(k == Model.Report ? "on" : "")" href="@Model.Link(k)" aria-current="@(k == Model.Report ? "page" : null)">
+            <b>@ReportService.Title(k)</b><span>@ReportService.Intro(k)</span>
+        </a>
+    }
+</div>
+@if (Model.YearOnYear.Count > 0)
+{
+    var yy = Model.YearOnYear;
+    var lyName = Model.Period.Kind switch { PeriodKind.Day => "cùng ngày năm trước", _ => "cùng kỳ năm trước" };
+    <section class="card-b mb-3 yoy" aria-labelledby="yoy-h">
+        <div class="bar"><h2 id="yoy-h" class="m-0">Từng người so với @lyName</h2>
+            <p class="muted small m-0">Thanh: đã bán so với cả kỳ năm trước; vạch đen: phần thời gian đã qua. Phần trăm: so với năm trước tới cùng ngày. Chỉ để thấy xu hướng, không phải mức phải đạt.</p></div>
+        <div class="yoy-l">
+            <div class="yoy-r yoy-h"><span>Chuyên viên</span><span></span><span>Kỳ này / năm trước</span><span>So cùng kỳ</span></div>
+            @foreach (var r in yy)
+            {
+                var band = r.Pct is null ? "none" : r.Pct >= 97 ? "good" : r.Pct >= 85 ? "watch" : "weak";
+                <a class="yoy-r" href="@(Model.CanProfile ? $"/admin/doi-ngu/{r.RepId}" : null)" data-tt="@r.Name|Kỳ này @r.Sold.ToString("N0", vi) bao|@(char.ToUpper(lyName[0]) + lyName[1..]) tới cùng ngày @r.LastYearToDate.ToString("N0", vi) bao, cả kỳ @r.LastYearFull.ToString("N0", vi) bao@(Model.CanProfile ? "|Bấm để mở hồ sơ" : "")">
+                    <b>@r.Name</b>
+                    @MiniChart.Bullet(r.Sold, r.LastYearFull, r.Elapsed, band)
+                    <span class="num">@r.Sold.ToString("N0", vi) <small>/ @r.LastYearToDate.ToString("N0", vi)</small></span>
+                    <strong class="num c-@band">@(r.Pct is { } pc ? pc + "%" : "chưa có")</strong>
+                </a>
+            }
+        </div>
+    </section>
+}
+<section class="card-b" id="preview">
+    <div class="bar">
+        <h2 class="m-0">Xem trước: @ReportService.Title(Model.Report) <small class="muted">từ @Model.Period.From.ToString("dd/MM/yyyy") đến @Model.To.ToString("dd/MM/yyyy")</small></h2>
+        <a class="btn btn-outline-primary" href="@Model.Link(excel: true)"><partial name="_Icon" model="@("dl")" />Xuất Excel</a>
+    </div>
+    <div class="card-t">
+        <table class="table table-sm align-middle m-0">
+            <thead><tr>@foreach (var c in t.Columns) {<th scope="col" class="@(c.Kind == ColumnKind.Text ? "" : "text-end")">@c.Header</th>}</tr></thead>
+            <tbody>
+            @foreach (var row in t.Rows.Skip((Model.PageNo - 1) * IndexModel.PageSize).Take(IndexModel.PageSize))
+            {
+                <tr>@for (var i = 0; i < t.Columns.Count; i++) {<td class="@(t.Columns[i].Kind == ColumnKind.Text ? "" : "text-end num")">@Cell(row[i], t.Columns[i].Kind)</td>}</tr>
+            }
+            @if (t.Rows.Count == 0) {<tr><td colspan="@Math.Max(1, t.Columns.Count)" class="empty">Kỳ này chưa có số liệu trong phạm vi bạn được xem.</td></tr>}
+            </tbody>
+            @if (t.Rows.Count > 0 && t.Columns.Any(c => c.Sum))
+            {
+                <tfoot><tr>
+                    @for (var i = 0; i < t.Columns.Count; i++)
+                    {
+                        var c = t.Columns[i];
+                        var idx = i;
+                        <th scope="row" class="@(c.Kind == ColumnKind.Text ? "" : "text-end num")">@(i == 0 ? "Cộng" : c.Sum ? Cell(c.Kind == ColumnKind.Money ? t.Rows.Sum(r => (decimal?)r[idx] ?? 0) : t.Rows.Sum(r => r[idx] is int n ? n : 0), c.Kind) : "")</th>
+                    }
+                </tr></tfoot>
+            }
+        </table>
+    </div>
+    @if (Model.Pages > 1)
+    {
+        <nav class="d-flex gap-2 mt-2 align-items-center" aria-label="Trang">
+            @if (Model.PageNo > 1) {<a class="btn btn-sm btn-outline-primary" href="@Model.Link(page: Model.PageNo - 1)" hx-get="@Model.Link(page: Model.PageNo - 1)" hx-target="#preview" hx-select="#preview" hx-swap="outerHTML" hx-push-url="true">‹ Trước</a>}
+            <span class="muted small">Trang @Model.PageNo / @Model.Pages, @t.Rows.Count dòng</span>
+            @if (Model.PageNo < Model.Pages) {<a class="btn btn-sm btn-outline-primary" href="@Model.Link(page: Model.PageNo + 1)" hx-get="@Model.Link(page: Model.PageNo + 1)" hx-target="#preview" hx-select="#preview" hx-swap="outerHTML" hx-push-url="true">Sau ›</a>}
+        </nav>
+    }
+    <p class="muted small mt-2">Số bán cộng từ phiếu đơn đã vào sổ, bỏ phiếu đã hủy. Điểm rải là tổng số điểm có đơn của từng ngày. Kỳ đang chạy tính đến hôm nay.</p>
+</section>

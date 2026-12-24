@@ -1,0 +1,14 @@
+@model FieldSalesDms.Web.Pages.Admin.SearchModel
+@* Danh sách kết quả tìm nhanh; site.js lo phím lên/xuống/Enter *@
+@if (Model.Groups.Count == 0)
+{
+    <div class="lv-e"><partial name="_Icon" model="@("search")" /><b>Không tìm thấy</b><p>Thử gõ một phần tên, không cần dấu.</p></div>
+}
+@foreach (var g in Model.Groups)
+{
+    <h4>@g.Title</h4>
+    @foreach (var h in g.Hits)
+    {
+        <a href="@h.Href"><i class="si"><partial name="_Icon" model="@h.Icon" /></i><span><b>@h.Title</b>@if (!string.IsNullOrEmpty(h.Detail)) {<small>@h.Detail</small>}</span></a>
+    }
+}

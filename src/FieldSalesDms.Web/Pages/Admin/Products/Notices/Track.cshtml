@@ -1,0 +1,58 @@
+@page "/admin/san-pham/thong-bao/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Products.Notices.TrackModel
+@inject IClock Clock
+@{
+    var t = Model.T;
+    var verb = t.Notice.RequireAck ? "xác nhận" : "đọc";
+    ViewData["Title"] = t.Notice.Title;
+    ViewData["Sub"] = $"{NoticeLabels.Type(t.Notice.Type)} · {IndexModel.StateLabel(t.State)} · {t.Target}";
+}
+@section Tabs {<partial name="_SubNav" model="NavMenu.ProductTabs" />}
+@if (TempData["Err"] is string err) {<div class="alert alert-danger py-2" role="alert">@err</div>}
+<div class="split">
+    <section class="card-b">
+        <h2>Ai đã @verb</h2>
+        <p class="lead-num"><b>@(t.Notice.RequireAck ? t.Acknowledged : t.Viewed) / @t.Targets</b> người đã @verb@(t.Notice.RequireAck ? $", {t.Viewed} người đã mở" : "")</p>
+        @if (t.Rows.Count == 0)
+        {
+            <p class="muted">Không có chuyên viên nào nhận thông báo này trong phạm vi bạn xem.</p>
+        }
+        else
+        {
+            <table class="table table-sm align-middle">
+                <thead><tr><th scope="col">Chuyên viên</th><th scope="col">Phân hiệu</th><th scope="col">Số điện thoại</th><th scope="col">Mở lúc</th>@if (t.Notice.RequireAck) {<th scope="col">Đã hiểu lúc</th>}</tr></thead>
+                <tbody>
+                    @foreach (var r in t.Rows)
+                    {
+                        <tr class="@(r.ViewedAtUtc is null ? "nt-unread" : "")">
+                            <td>@r.RepName</td>
+                            <td>@r.BranchName</td>
+                            <td>@if (r.Phone is { } ph) {<a href="tel:@ph">@ph</a>}</td>
+                            <td>@(r.ViewedAtUtc is { } v ? Clock.ToLocal(v).ToString("HH:mm dd/MM") : "Chưa đọc")</td>
+                            @if (t.Notice.RequireAck) {<td>@(r.AcknowledgedAtUtc is { } a ? Clock.ToLocal(a).ToString("HH:mm dd/MM") : "Chưa")</td>}
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+    <aside class="card-b">
+        <h2>Nội dung</h2>
+        <div class="nt-phone">
+            <span class="nt-kind">@(t.Notice.RequireAck ? "Bắt buộc đọc" : NoticeLabels.Type(t.Notice.Type))</span>
+            <h3>@t.Notice.Title</h3>
+            @if (t.Notice.ImagePath is { } img) {<img src="/uploads/@img" alt="" class="nt-thumb" />}
+            <p>@t.Notice.Body</p>
+        </div>
+        <p class="muted mt-2">
+            @if (t.Notice.PublishedAtUtc is { } p) {<span>Đăng lúc @Clock.ToLocal(p).ToString("HH:mm dd/MM/yyyy"). </span>}
+            @if (t.Notice.ExpiresAtUtc is { } e) {<span>Hiện đến @Clock.ToLocal(e).ToString("HH:mm dd/MM/yyyy").</span>}
+        </p>
+        @if (t.CanManage && t.State is NoticeState.Live or NoticeState.Scheduled)
+        {
+            <form method="post" asp-page-handler="Withdraw" asp-route-id="@t.Notice.Id" data-confirm="Gỡ thông báo này? Chuyên viên sẽ không thấy nữa.">
+                <button class="btn btn-outline-danger">Gỡ thông báo</button>
+            </form>
+        }
+    </aside>
+</div>

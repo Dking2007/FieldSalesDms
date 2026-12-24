@@ -1,0 +1,96 @@
+@page "/field/bo-sung/{id:int}"
+@model FieldSalesDms.Web.Pages.Field.BoSung.DetailModel
+@inject IClock Clock
+@{
+    var r = Model.Row;
+    ViewData["Back"] = "/field/bo-sung";
+    ViewData["BackText"] = "Cần bổ sung";
+    ViewData["Title"] = "Bổ sung";
+    ViewData["Sub"] = r.Subject;
+    var rep = User.FindFirst("full_name")?.Value;
+}
+<section class="f-card">
+    <h2>@r.Message</h2>
+    <p class="muted mb-1">@r.Subject</p>
+    <p class="m-0 @(r.IsOverdue ? "text-danger fw-semibold" : "")">Hạn @r.DueDate.ToString("dd/MM")@(r.IsOverdue ? ", đã quá hạn" : "")</p>
+    @if (r.Status == SupplementStatus.Returned) {<p class="f-alert mt-2 mb-0">Trả lại: @r.ReturnNote</p>}
+</section>
+@if (!Model.Waiting)
+{
+    <p class="f-closed"><partial name="_Icon" model="@("check")" /> @(r.Status == SupplementStatus.Closed ? "Yêu cầu đã đóng." : "Đã gửi phần bổ sung, chờ Bộ phận tổng hợp xem.")</p>
+    <a class="btn btn-outline-primary f-big w-100" href="/field/bo-sung">Về danh sách</a>
+}
+else
+{
+    <form method="post" class="f-visit" data-sup-form data-photo-kind="@(r.EntityType == "StockReceipt" ? "ReceiptDocument" : "VisitCheckIn")" data-outlet-name="@r.Subject" data-rep="@rep" novalidate>
+        @switch (r.Kind)
+        {
+            case SupplementKind.Photo:
+                <input type="hidden" name="PhotoId" value="" data-photo-id />
+                <section class="f-cam" data-photo-box>
+                    <h2 class="f-lb">Ảnh bổ sung</h2>
+                    <div class="f-camx" data-cam-view role="dialog" aria-modal="true" aria-label="Chụp ảnh bổ sung" hidden>
+                        <div class="f-camx-top">
+                            <button type="button" class="f-camx-close" data-cam-close aria-label="Đóng camera"><partial name="_Icon" model="@("x")" /></button>
+                            <span class="f-camx-gps info">Chụp hàng tại điểm</span>
+                        </div>
+                        <div class="f-camx-stage">
+                            <video playsinline muted data-cam-video></video>
+                            <i class="f-camx-frame" aria-hidden="true"></i>
+                        </div>
+                        <p class="f-camx-hint"><partial name="_Icon" model="@("lock")" />Chỉ chụp trực tiếp, không chọn ảnh có sẵn</p>
+                        <div class="f-camx-bar"><button type="button" class="f-camx-shut" data-cam-shot aria-label="Chụp ảnh"><i></i></button></div>
+                    </div>
+                    <img class="f-cam-pic" data-cam-pic alt="Ảnh vừa chụp" hidden />
+                    <button type="button" class="btn btn-outline-primary f-big w-100" data-cam-open><partial name="_Icon" model="@("camera")" /> <span data-cam-label>Chụp ảnh</span></button>
+                    <input type="file" accept="image/*" capture="environment" data-cam-fallback hidden />
+                </section>
+                break;
+            case SupplementKind.Signature:
+                <input type="hidden" name="Signature" data-sign-value />
+                <h2 class="f-lb">Ký tay xác nhận</h2>
+                <div class="f-sign">
+                    <canvas data-sign width="600" height="200" aria-label="Ô ký tay"></canvas>
+                    <button type="button" class="btn btn-outline-secondary f-sign-x" data-sign-clear>Xóa</button>
+                </div>
+                <p class="f-err" data-sign-err hidden>@DayCloseService.NeedSignature</p>
+                break;
+            case SupplementKind.Explanation:
+                <label class="f-lb d-block" for="Explanation">Giải trình</label>
+                <textarea class="form-control f-text" id="Explanation" name="Explanation" rows="3" maxlength="500" required placeholder="Ví dụ: chủ hẹn gặp ở chợ, ghi phiếu tại đó">@Model.Explanation</textarea>
+                break;
+            case SupplementKind.OutletInfo:
+                <h2 class="f-lb">Thông tin điểm bán @Model.OutletName</h2>
+                <p class="f-note">Sửa ô còn thiếu hoặc sai. Giám sát sẽ duyệt trước khi đổi.</p>
+                <label class="f-lb d-block" for="Name">Tên điểm bán</label>
+                <input class="form-control f-text" id="Name" name="Name" value="@Model.Name" maxlength="200" />
+                <label class="f-lb d-block" for="OwnerName">Tên chủ</label>
+                <input class="form-control f-text" id="OwnerName" name="OwnerName" value="@Model.OwnerName" maxlength="100" />
+                <label class="f-lb d-block" for="Phone">Số điện thoại</label>
+                <input class="form-control f-text" id="Phone" name="Phone" value="@Model.Phone" inputmode="tel" maxlength="20" />
+                <label class="f-lb d-block" for="Address">Địa chỉ</label>
+                <input class="form-control f-text" id="Address" name="Address" value="@Model.Address" maxlength="300" />
+                break;
+            default:
+                <p class="f-note">Làm trên màn của phần mềm, xong quay lại bấm "Đã bổ sung".</p>
+                @if (Model.AppLink is { } link) {<a class="btn btn-outline-primary f-big w-100 mb-2" href="@link.Href">@link.Text</a>}
+                break;
+        }
+        @if (r.Kind is not SupplementKind.Explanation)
+        {
+            <label class="f-lb d-block" for="Note">Ghi chú <span class="muted">(không bắt buộc@(r.Kind == SupplementKind.OutletInfo ? ", ví dụ giấy phép đã có, chưa chụp được" : ""))</span></label>
+            <textarea class="form-control f-text" id="Note" name="Note" rows="2" maxlength="500">@Model.Note</textarea>
+        }
+        <p class="f-err" data-err role="alert" hidden="@(Model.Error is null)">@Model.Error</p>
+        <div class="f-foot"><button type="submit" class="btn btn-primary f-big" data-save>Đã bổ sung</button></div>
+    </form>
+}
+@section Scripts {
+    @if (Model.Waiting && r.Kind == SupplementKind.Photo)
+    {
+        <script src="~/js/photo.js" asp-append-version="true"></script>
+        <script src="~/js/camera.js" asp-append-version="true"></script>
+        <script src="~/js/supplement.js" asp-append-version="true"></script>
+    }
+    @if (Model.Waiting && r.Kind == SupplementKind.Signature) {<script src="~/js/signature.js" asp-append-version="true"></script>}
+}

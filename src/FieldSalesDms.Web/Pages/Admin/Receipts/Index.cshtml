@@ -1,0 +1,38 @@
+@page "/admin/duyet-phieu-nhan"
+@model FieldSalesDms.Web.Pages.Admin.Receipts.IndexModel
+@inject IClock Clock
+@{
+    ViewData["Title"] = "Kiểm tra phiếu nhận hàng";
+    ViewData["Sub"] = "Ảnh phiếu xuất của nhà phân phối cạnh số chuyên viên nhập: đạt hoặc cần bổ sung.";
+}
+<div id="rv">
+    @if (Model.Done is { } done) {<div class="flash" role="status"><partial name="_Icon" model="@("check")" />@done</div>}
+    <div class="bar">
+        @if (Model.Branches.Count > 1)
+        {
+            <partial name="_BranchFilter" model='new BranchChips(Model.Branches.Select(b => (b.Id, b.Name)).ToList(), Model.BranchId, Css: "m-0")' />
+        }
+        else {<span></span>}
+        @if (Model.CanAdjust) {<a class="btn btn-outline-primary" href="/admin/dieu-chinh-ton">Điều chỉnh tồn</a>}
+    </div>
+    <div class="rv">
+        <section class="card-b rv-list" aria-label="Phiếu chờ kiểm tra">
+            <h2>Chờ kiểm tra, @Model.Pending.Count phiếu</h2>
+            @if (Model.Pending.Count == 0) {<p class="muted m-0">Không còn phiếu nào chờ kiểm tra.</p>}
+            @foreach (var p in Model.Pending)
+            {
+                var on = Model.Current?.Receipt.Id == p.Id;
+                <a class="rv-item @(on ? "on" : "")" href="/admin/duyet-phieu-nhan?id=@p.Id&phanHieu=@BranchFilter.Arg(Model.BranchId)"
+                   hx-get="/admin/duyet-phieu-nhan?handler=Review&id=@p.Id" hx-target="#rv-detail" aria-current="@(on ? "true" : null)">
+                    <img class="rv-th" src="/photos/@p.PhotoId/thumb" alt="" loading="lazy" data-fallback="receipt" />
+                    <span class="rv-tx"><b>@p.RepName</b><small>@p.DistributorName<br />@Clock.ToLocal(p.ReceivedAtUtc).ToString("HH:mm dd/MM")</small></span>
+                    <strong class="num">@p.Total.ToString("N0")</strong>
+                </a>
+            }
+        </section>
+        <section id="rv-detail" aria-live="polite">
+            @if (Model.Current is { } cur) { <partial name="_ReceiptReview" model="cur" /> }
+            else {<div class="card-b"><p class="muted m-0">Chọn một phiếu bên trái để kiểm tra.</p></div>}
+        </section>
+    </div>
+</div>

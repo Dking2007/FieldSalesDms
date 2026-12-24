@@ -1,0 +1,22 @@
+@model CustomFieldForm
+@foreach (var d in Model.Defs)
+{
+    var name = $"Input.CustomFields[{d.Key}]";
+    var id = "cf-" + d.Key;
+    var value = Model.Values.GetValueOrDefault(d.Key) ?? "";
+    var choices = d.FieldType == CustomFieldType.Bool ? [("true", "Có"), ("false", "Không")] : d.Options.Select(o => (o, o)).ToArray();
+    <div class="mb-3">
+        @if (choices.Length > 0)
+        {
+            <fieldset><legend class="form-label fs-6">@d.Label @if (d.IsRequired) {<span class="text-danger" aria-hidden="true">*</span>}</legend>
+                <div class="pick">@foreach (var (v, text) in choices) {<label><input type="radio" name="@name" value="@v" checked="@(v == value)" /><span>@text</span></label>}</div>
+            </fieldset>
+        }
+        else
+        {
+            <label class="form-label" for="@id">@d.Label @if (d.IsRequired) {<span class="text-danger" aria-hidden="true">*</span>}</label>
+            <input id="@id" name="@name" value="@value" class="form-control" type="@(d.FieldType == CustomFieldType.Date ? "date" : "text")" inputmode="@(d.FieldType == CustomFieldType.Number ? "numeric" : null)" maxlength="500" />
+        }
+        <span class="text-danger small" role="alert">@Html.ValidationMessage(name)</span>
+    </div>
+}

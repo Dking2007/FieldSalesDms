@@ -1,0 +1,29 @@
+/* Đăng nhập, đổi mật khẩu, xác thực hai lớp (_AuthLayout). Bổ sung cho site.css theo bản mẫu design/mockups.html:
+   điện thoại: khối thương hiệu trên, tấm trắng dưới; máy tính: thẻ hai cột, trái thương hiệu, phải biểu mẫu. */
+
+/* Ô nhập có biểu tượng trước chữ */
+.auth-in{position:relative}
+.auth-in>svg{position:absolute;left:14px;top:50%;z-index:2;width:20px;height:20px;transform:translateY(-50%);color:#64748B;pointer-events:none}
+.auth-in>input{padding-left:44px}
+/* Nút "Hiện" mật khẩu và các nút phụ đủ lớn để chạm */
+.pw-show{min-height:48px}
+.auth-card details>summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+.auth-back{min-height:48px;display:flex;align-items:center;justify-content:center}
+.auth-tag{display:none}
+.auth-card .btn-lg{font-weight:700}
+
+/* Máy tính: thẻ hai cột như bản mẫu */
+@media (min-width:900px){
+  body.auth .auth-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:min-content;column-gap:0;max-width:980px;padding:0;overflow:hidden}
+  body.auth .auth-card>.auth-brand{grid-column:1;grid-row:1/span 30;position:relative;flex-direction:column;justify-content:center;gap:14px;min-height:440px;padding:40px;text-align:center;color:#fff;
+    background:url(/img/contour.svg) center/700px 440px,radial-gradient(circle at 15% 10%,rgba(215,20,26,.45),transparent 55%),linear-gradient(140deg,#0A1A45 0%,#143A8C 60%,#0E2A66 100%)}
+  body.auth .auth-card>.auth-brand div{align-items:center;order:2}
+  body.auth .auth-card>.auth-brand .mk{width:96px;height:96px;border-radius:var(--r-lg);box-shadow:var(--shadow-3)}
+  body.auth .auth-card>.auth-brand .mk img{width:52px;height:64px}
+  body.auth .auth-card>.auth-brand b{font-size:var(--fs-md);letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.9}
+  body.auth .auth-card>.auth-brand span{color:rgba(255,255,255,.8);font-size:var(--fs-md)}
+  body.auth .auth-card>.auth-brand .auth-tag{display:block;order:3;margin:0;font-size:var(--fs-2xl);font-weight:700;line-height:1.3}
+  body.auth .auth-card>:not(.auth-brand){grid-column:2;margin-left:44px;margin-right:44px}
+  body.auth .auth-card>h1{margin-top:44px}
+  body.auth .auth-card>:last-child{margin-bottom:40px}
+}

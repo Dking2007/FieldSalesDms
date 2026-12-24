@@ -1,0 +1,19 @@
+@model IReadOnlyList<RepPosition>
+@foreach (var st in new[] { RepLiveState.Active, RepLiveState.Silent, RepLiveState.NotStarted, RepLiveState.Closed })
+{
+    var list = Model.Where(p => p.State == st).ToList();
+    <details class="lrep-g" open="@(st is RepLiveState.Active or RepLiveState.Silent ? "open" : null)">
+        <summary>@LiveLabels.State(st) <b class="num">@list.Count</b></summary>
+        @if (list.Count == 0) {<p class="muted small m-0 px-2">Không có ai.</p>}
+        <ul class="lrep">
+            @foreach (var p in list)
+            {
+                <li>
+                    <button type="button" class="lrep-b" data-rep="@p.RepId" disabled="@(p.Lat is null ? "disabled" : null)">
+                        <i class="dot @LiveLabels.Css(p.Freshness)"></i><span>@p.Name</span><small class="muted">@p.Visits phiếu · @p.SoldQuantity.ToString("N0") bao</small>
+                    </button>
+                </li>
+            }
+        </ul>
+    </details>
+}

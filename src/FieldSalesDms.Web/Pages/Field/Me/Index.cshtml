@@ -1,0 +1,40 @@
+@page "/field/toi"
+@model FieldSalesDms.Web.Pages.Field.Me.IndexModel
+@inject IClock Clock
+@{
+    var name = User.FindFirst("full_name")?.Value ?? "";
+    var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !w.StartsWith('(')).ToArray();
+    ViewData["Title"] = string.IsNullOrEmpty(name) ? "Tôi" : name;
+    ViewData["Sub"] = "Chuyên viên bán hàng";
+    ViewData["Avatar"] = words.Length == 0 ? "?" : (words.Length == 1 ? words[0][..1] : $"{words[0][0]}{words[^1][0]}").ToUpperInvariant();
+}
+@{
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var m = Model.Month;
+    var change = FieldSalesDms.Web.Pages.Field.MyResultsModel.Change(m.Quantity, m.PrevMonthQuantity);
+}
+<a class="f-card f-mini f-me-month" href="/field/toi/ket-qua">
+    <span class="f-mini-r"><span>Tháng @m.AsOf.Month đã bán</span><b class="num">@m.Quantity.ToString("N0", vi) bao</b></span>
+    <span class="f-mini-r"><span>Tháng @m.AsOf.AddMonths(-1).Month cùng ngày</span><b class="num">@m.PrevMonthQuantity.ToString("N0", vi)@if (change is not null) {<em class="@FieldSalesDms.Web.Pages.Field.MyResultsModel.Css(m.Quantity, m.PrevMonthQuantity)"> @change</em>}</b></span>
+</a>
+<ul class="f-list f-menu">
+    <li><a class="f-row" href="/field/chot-ngay"><span class="f-ico"><partial name="_Icon" model="@("pen")" /></span><span class="f-list-t"><b>Chốt ngày</b><small>@(Model.ClosedAtUtc is { } closed ? $"Hôm nay đã chốt lúc {Clock.ToLocal(closed):HH:mm}" : "Hôm nay chưa chốt")</small></span>@if (Model.ClosedAtUtc is null) {<span class="tag warn">Việc cuối ngày</span>}</a></li>
+    <li><a class="f-row" href="/field/ke-hoach"><span class="f-ico"><partial name="_Icon" model="@("cal")" /></span><span class="f-list-t"><b>Kế hoạch tuần</b><small>Tuần @WeekMath.IsoWeek(Model.Week) (@WeekMath.RangeLabel(Model.Week)): @Model.PlanStatus@(Model.Edited ? ", đã sửa sau khi trình" : "")</small></span></a></li>
+    <li><a class="f-row" href="/field/toi/ket-qua"><span class="f-ico"><partial name="_Icon" model="@("chart")" /></span><span class="f-list-t"><b>Kết quả của tôi</b><small>Doanh thu, số bao tháng này so với tháng trước và cùng kỳ.</small></span></a></li>
+    <li><a class="f-row" href="/field/san-pham"><span class="f-ico"><partial name="_Icon" model="@("star")" /></span><span class="f-list-t"><b>Sản phẩm</b><small>Sản phẩm đang bán, sản phẩm mới, điểm nổi bật khi chào hàng.</small></span></a></li>
+    <li><a class="f-row" href="/field/thong-bao"><span class="f-ico"><partial name="_Icon" model="@("bell")" /></span><span class="f-list-t"><b>Thông báo</b><small>Thông báo từ văn phòng.</small></span></a></li>
+    <li><a class="f-row" href="/field/lich-su"><span class="f-ico"><partial name="_Icon" model="@("history")" /></span><span class="f-list-t"><b>Lịch sử phiếu</b><small>Phiếu đơn, phiếu nhận 7 ngày gần đây. Sửa, hủy trước khi chốt.</small></span></a></li>
+    <li><a class="f-row" href="/field/nhap-bu"><span class="f-ico"><partial name="_Icon" model="@("clock")" /></span><span class="f-list-t"><b>Nhập bù</b><small>Quên lập phiếu lúc ghé điểm.</small></span></a></li>
+    <li><a class="f-row" href="/field/kiem-ke"><span class="f-ico"><partial name="_Icon" model="@("scale")" /></span><span class="f-list-t"><b>Kiểm kê cuối tháng</b><small>Đếm hàng trên tay, chỉ sửa chỗ lệch.</small></span></a></li>
+    <li><a class="f-row" href="/field/thang"><span class="f-ico"><partial name="_Icon" model="@("layers")" /></span><span class="f-list-t"><b>Tháng đã chốt</b><small>Số liệu lúc chốt sổ, đối chiếu tháng, bản có dấu của bạn.</small></span></a></li>
+    <li><a class="f-row" href="/field/diem-ban/moi"><span class="f-ico"><partial name="_Icon" model="@("userplus")" /></span><span class="f-list-t"><b>Thêm điểm bán</b><small>Nhập số điện thoại trước để tránh trùng.</small></span></a></li>
+    <li><a class="f-row" href="/account/change-password"><span class="f-ico"><partial name="_Icon" model="@("shield")" /></span><span class="f-list-t"><b>Đổi mật khẩu</b><small>Mật khẩu do chính anh, chị tự đặt.</small></span></a></li>
+    <li><a class="f-row" href="/field/thiet-bi"><span class="f-ico"><partial name="_Icon" model="@("lock")" /></span><span class="f-list-t"><b>Máy đang đăng nhập</b><small>Mất máy thì đăng xuất máy đó từ đây.</small></span></a></li>
+    @foreach (var (title, intro) in FieldSalesDms.Web.Pages.Field.Me.IndexModel.Soon)
+    {
+        <li class="soon-tile" aria-disabled="true"><span class="f-row"><span class="f-ico"><partial name="_Icon" model="@("clock")" /></span><span class="f-list-t"><b>@title</b><small>@intro Sắp có.</small></span></span></li>
+    }
+</ul>
+<form method="post" asp-page="/Account/Logout" data-logout class="mt-3">
+    <button class="btn btn-outline-danger f-big w-100">Đăng xuất</button>
+</form>

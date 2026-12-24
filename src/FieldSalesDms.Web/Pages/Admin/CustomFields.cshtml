@@ -1,0 +1,60 @@
+@page "/admin/custom-fields"
+@model FieldSalesDms.Web.Pages.Admin.CustomFieldsModel
+@{
+    ViewData["Title"] = "Thông tin thêm"; ViewData["Sub"] = "Thêm câu hỏi vào hồ sơ điểm bán hoặc sản phẩm mà không cần sửa phần mềm. Không hỏi nữa thì tắt, câu trả lời cũ vẫn giữ.";
+    var e = Model.Edit;
+    var self = "/admin/custom-fields?cho=" + Model.For;
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<nav class="chips" aria-label="Đối tượng">
+    <a href="/admin/custom-fields?cho=diem-ban" aria-current="@(Model.Entity == CustomFieldEntity.Outlet ? "page" : null)">Điểm bán</a>
+    <a href="/admin/custom-fields?cho=san-pham" aria-current="@(Model.Entity == CustomFieldEntity.Product ? "page" : null)">Sản phẩm</a>
+</nav>
+<div id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-select-oob="#flash" hx-swap="outerHTML show:none">
+    <div class="bar"><span class="muted num">@Model.Fields.Count câu hỏi</span>@if (Model.CanEdit) {<a class="btn btn-primary" href="@self&edit=0">Thêm câu hỏi</a>}</div>
+    <div class="split">
+        <div class="card-t">
+            <table class="table align-middle m-0">
+                <thead><tr><th scope="col">Câu hỏi</th><th scope="col">Cách trả lời</th><th scope="col" class="text-end">Đã có dữ liệu</th><th scope="col">Bắt buộc</th><th scope="col">Trạng thái</th><th scope="col"></th></tr></thead>
+                <tbody>
+                @foreach (var f in Model.Fields)
+                {
+                    <tr class="@(f.Id == e?.Id ? "sel" : null)">
+                        <td><b>@f.Label</b></td>
+                        <td>@Labels.Of(f.FieldType)@if (f.Options.Count > 0) {<small class="muted d-block">@string.Join(", ", f.Options)</small>}</td>
+                        <td class="text-end num">@(Model.Filled.GetValueOrDefault(f.Key))%</td><td>@(f.IsRequired ? "Có" : "Không")</td>
+                        <td><span class="tag @(f.IsActive ? "ok" : "")">@(f.IsActive ? "Đang hỏi" : "Đã tắt")</span></td>
+                        <td class="acts">@if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="@self&edit=@f.Id" aria-label="Sửa @f.Label">Sửa</a>}</td>
+                    </tr>
+                }
+                @if (Model.Fields.Count == 0) {<tr><td colspan="6" class="empty">Chưa có câu hỏi nào.</td></tr>}
+                </tbody>
+            </table>
+        </div>
+        <div class="stack">
+            @if (e is not null)
+            {
+                var i = Model.Input ?? new CustomFieldInput(e.Id == 0 ? null : e.Id, e.EntityType, e.Label, e.FieldType, string.Join("\n", e.Options), e.IsRequired, e.SortOrder, e.IsActive);
+                <form method="post" asp-page-handler="Save" asp-route-cho="@Model.For" class="card-b">
+                    <h2>@(e.Id == 0 ? "Câu hỏi mới" : "Sửa câu hỏi")</h2>
+                    <div class="text-danger small" role="alert">@Html.ValidationSummary(true)</div>
+                    <input type="hidden" name="Input.Id" value="@i.Id" />
+                    <div class="row g-2">
+                        <div class="col-12"><label class="form-label" for="cf-l">Câu hỏi</label><input id="cf-l" name="Input.Label" value="@i.Label" class="form-control" maxlength="100" placeholder="Ví dụ: Kênh bán chính" /><span class="text-danger small">@Html.ValidationMessage("Input.Label")</span></div>
+                        <div class="col-8"><label class="form-label" for="cf-t">Cách trả lời</label><select id="cf-t" name="Input.FieldType" class="form-select">@foreach (var t in Enum.GetValues<CustomFieldType>()) {<option value="@((int)t)" selected="@(t == i.FieldType)">@Labels.Of(t)</option>}</select><span class="text-danger small">@Html.ValidationMessage("Input.FieldType")</span></div>
+                        <div class="col-4"><label class="form-label" for="cf-s">Thứ tự</label><input id="cf-s" type="number" name="Input.SortOrder" value="@i.SortOrder" class="form-control" /></div>
+                        <div class="col-12"><label class="form-label" for="cf-o">Các lựa chọn <small class="muted">(chỉ với "Chọn một", mỗi dòng một lựa chọn)</small></label><textarea id="cf-o" name="Input.Options" class="form-control" rows="4">@i.Options</textarea><span class="text-danger small">@Html.ValidationMessage("Input.Options")</span></div>
+                    </div>
+                    <label class="form-check mt-3"><input type="checkbox" name="Input.IsRequired" value="true" checked="@i.IsRequired" class="form-check-input" /> Bắt buộc trả lời</label>
+                    <label class="form-check"><input type="checkbox" name="Input.IsActive" value="true" checked="@i.IsActive" class="form-check-input" /> Đang hỏi</label>
+                    <div class="text-end mt-2"><a class="btn btn-link" href="@self">Thôi</a><button class="btn btn-primary">Lưu câu hỏi</button></div>
+                </form>
+            }
+            <section class="card-b">
+                <h2>Xem trước</h2>
+                <p class="muted">Các câu đang hỏi sẽ hiện như sau.</p>
+                <partial name="_CustomFields" model="new CustomFieldForm(Model.Fields.Where(f => f.IsActive).ToList(), new Dictionary<string, string?>())" />
+            </section>
+        </div>
+    </div>
+</div>

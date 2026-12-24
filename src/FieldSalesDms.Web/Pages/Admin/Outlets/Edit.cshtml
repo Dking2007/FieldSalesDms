@@ -1,0 +1,46 @@
+@page "/admin/outlets/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Outlets.EditModel
+@{
+    var o = Model.Outlet; var i = Model.Input!;
+    ViewData["Title"] = o?.Name ?? "Thêm điểm bán"; ViewData["Sub"] = o?.Code;
+    string? Err(string f) => ViewData.ModelState.TryGetValue("Input." + f, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Danh sách điểm bán", "/admin/outlets"), ((string)ViewData["Title"]!, null) }; }
+<form method="post" action="/admin/outlets/@(o is null ? "new" : o.Id.ToString())">
+    @Html.AntiForgeryToken()
+    <fieldset class="split" disabled="@(!Model.CanEdit)">
+        <div class="stack">
+            <section class="card-b">
+                <h2>Liên hệ @if (o is { IsVerified: false }) {<span class="tag warn">Chưa xác minh</span>}</h2>
+                <div class="text-danger" role="alert">@Html.ValidationSummary(true)</div>
+                <div class="row g-3">
+                    <div class="col-sm-8"><label class="form-label" for="o-n">Tên điểm bán</label><input id="o-n" name="Input.Name" value="@i.Name" class="form-control" maxlength="150" /><span class="text-danger small">@Err("Name")</span></div>
+                    <div class="col-sm-4"><label class="form-label" for="o-t">Loại</label><select id="o-t" name="Input.Type" class="form-select">@foreach (var t in Enum.GetValues<OutletType>()) {<option value="@t" selected="@(t == i.Type)">@Labels.Of(t)</option>}</select></div>
+                    <div class="col-sm-4"><label class="form-label" for="o-o">Chủ</label><input id="o-o" name="Input.OwnerName" value="@i.OwnerName" class="form-control" maxlength="100" /></div>
+                    <div class="col-sm-4"><label class="form-label" for="o-p">Điện thoại</label><input id="o-p" name="Input.Phone" value="@i.Phone" class="form-control" inputmode="tel" maxlength="20" /><span class="text-danger small">@Err("Phone")</span></div>
+                    <div class="col-sm-4"><label class="form-label" for="o-p2">Điện thoại khác</label><input id="o-p2" name="Input.SecondaryPhone" value="@i.SecondaryPhone" class="form-control" inputmode="tel" maxlength="20" /><span class="text-danger small">@Err("SecondaryPhone")</span></div>
+                    <div class="col-sm-6"><label class="form-label" for="o-c">Xã, phường</label>
+                        <select id="o-c" name="Input.CommuneId" class="form-select"><option value="0">Chọn xã, phường</option>@foreach (var g in Model.Communes) {<optgroup label="@g.Key">@foreach (var c in g) {<option value="@c.Id" selected="@(c.Id == i.CommuneId)">@c.Name</option>}</optgroup>}</select><span class="text-danger small">@Err("CommuneId")</span></div>
+                    <div class="col-sm-6"><label class="form-label" for="o-a">Địa chỉ</label><input id="o-a" name="Input.Address" value="@i.Address" class="form-control" maxlength="300" placeholder="Số nhà, thôn, chợ" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="o-r">Chuyên viên phụ trách</label>
+                        <select id="o-r" name="Input.AssignedRepId" class="form-select"><option value="">Theo khu vực</option>@foreach (var r in Model.Reps) {<option value="@r.Id" selected="@(r.Id == i.AssignedRepId)">@r.FullName</option>}</select><span class="text-danger small">@Err("AssignedRepId")</span></div>
+                </div>
+            </section>
+            <section class="card-b">
+                <h2>Giấy phép bán lẻ</h2>
+                <div class="row g-3">
+                    <div class="col-sm-6"><label class="form-label" for="o-l">Số giấy phép</label><input id="o-l" name="Input.RetailLicenseNo" value="@i.RetailLicenseNo" class="form-control" maxlength="50" /></div>
+                    <div class="col-sm-6"><label class="form-label" for="o-e">Hết hạn</label><input id="o-e" type="date" name="Input.RetailLicenseExpiry" value="@(i.RetailLicenseExpiry?.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+                </div>
+            </section>
+            @if (Model.Extra.Defs.Count > 0) {<section class="card-b"><h2>Thông tin thêm</h2><partial name="_CustomFields" model="Model.Extra" /></section>}
+        </div>
+        <div class="stack">
+            <section class="card-b">
+                <h2>Vị trí trên bản đồ</h2>
+                <partial name="_LatLngPicker" model="Model.Pin" />
+            </section>
+            @if (Model.CanEdit) {<div class="text-end"><a class="btn btn-link" href="/admin/outlets">Thôi</a><button class="btn btn-primary">Lưu điểm bán</button></div>}
+        </div>
+    </fieldset>
+</form>

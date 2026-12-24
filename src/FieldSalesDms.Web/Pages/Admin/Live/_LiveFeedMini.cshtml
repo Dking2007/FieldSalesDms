@@ -1,0 +1,16 @@
+@model (FieldSalesDms.Web.Pages.Admin.Live.IndexModel Page, LiveBatch Batch, string Url, int Seconds)
+@* Dòng sự kiện trực tiếp gọn trên bản đồ Điều hành (navigation.md §2), tự làm mới; bấm "Mở màn trực tiếp" xem đầy đủ. *@
+<section class="card-b mt-3" id="ops-live" hx-get="@Model.Url" hx-trigger="every @(Model.Seconds)s" hx-swap="outerHTML">
+    <div class="d-flex align-items-center gap-2 mb-1">
+        <h2 class="m-0">Vừa xảy ra hôm nay</h2>
+        <a class="btn btn-sm btn-link ms-auto" href="/admin/truc-tiep">Mở màn trực tiếp</a>
+        <a class="btn btn-sm btn-outline-primary" href="/admin/truc-tiep/trinh-chieu">Trình chiếu TV</a>
+    </div>
+    <ul class="lfeed">
+        @foreach (var e in Model.Batch.Events.Reverse())
+        {
+            <partial name="_LiveEvent" model="(Model.Page, e)" />
+        }
+    </ul>
+    @if (Model.Batch.Events.Count == 0) {<p class="muted small m-0">Hôm nay chưa có phiếu nào trong phạm vi này.</p>}
+</section>

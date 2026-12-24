@@ -1,0 +1,31 @@
+@model (string Title, IReadOnlyList<CoverageRow> Rows, CoverageRow Department)
+<section class="card-b">
+    <h2>@Model.Title</h2>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted">Chưa có điểm bán nào.</p>
+    }
+    else
+    {
+        <table class="table table-sm align-middle cov-table">
+            <thead><tr><th scope="col">@(Model.Title.EndsWith("chuyên viên") ? "Chuyên viên" : "Phân hiệu")</th><th scope="col" class="text-end">Điểm đã mua</th><th scope="col">Độ phủ</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td>@r.Label</td>
+                        <td class="text-end num">@r.Bought.ToString("N0") / @r.ActiveOutlets.ToString("N0")</td>
+                        <td class="cov-cell">
+                            <span class="cov-bar" role="img" aria-label="@FieldSalesDms.Web.Pages.Admin.Products.IndexModel.Pct(r.Percent)">
+                                <i style="width:@(Math.Min(100, r.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></i>
+                                <b class="cov-mark" title="Toàn phòng" style="left:@(Math.Min(100, Model.Department.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></b>
+                            </span>
+                            <span class="num">@FieldSalesDms.Web.Pages.Admin.Products.IndexModel.Pct(r.Percent)</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <small class="muted">Vạch đứng là mức toàn phòng (@FieldSalesDms.Web.Pages.Admin.Products.IndexModel.Pct(Model.Department.Percent)).</small>
+    }
+</section>

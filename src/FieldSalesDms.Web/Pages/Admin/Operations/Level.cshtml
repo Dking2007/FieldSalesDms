@@ -1,0 +1,14 @@
+@page "/admin/dieu-hanh/{level:regex(^(phan-hieu|khu-vuc|chuyen-vien|diem-ban)$)}/{id}"
+@model FieldSalesDms.Web.Pages.Admin.Operations.LevelModel
+@{
+    ViewData["Title"] = Model.Map.View.Title;
+    ViewData["Sub"] = Model.Map.View.Head?.Say;
+    ViewData[PageChrome.Crumbs] = Model.Map.View.Crumbs.Select(c => (c.Title, c.Href)).ToList();
+}
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" asp-append-version="true" />
+    <script src="~/lib/leaflet/dist/leaflet.js" asp-append-version="true"></script>
+    <script src="~/js/map-kit.js" asp-append-version="true"></script>
+    <script src="~/js/ops-map.js" asp-append-version="true"></script>
+}
+<partial name="~/Pages/Admin/Operations/_OperationsMap.cshtml" model="Model.Map" />

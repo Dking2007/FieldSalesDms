@@ -1,0 +1,15 @@
+@model FieldSalesDms.Web.Pages.Field.Plan.DayModel.CommuneList
+@if (Model.Checked.Count == 0 && Model.Options.Count == 0)
+{
+    <p class="muted f-empty">Không thấy xã/phường nào@(string.IsNullOrWhiteSpace(Model.Query) ? "" : $" khớp \"{Model.Query}\"").</p>
+}
+<ul class="f-checks">
+    @foreach (var c in Model.Checked)
+    {
+        <li><label class="f-check"><input type="checkbox" name="communeIds" value="@c.Id" checked /><span>@c.Name@if (c.InMyArea) {<small>khu vực của tôi</small>}</span></label></li>
+    }
+    @foreach (var c in Model.Options)
+    {
+        <li><label class="f-check"><input type="checkbox" name="communeIds" value="@c.Id" /><span>@c.Name@if (c.InMyArea) {<small>khu vực của tôi</small>}</span></label></li>
+    }
+</ul>

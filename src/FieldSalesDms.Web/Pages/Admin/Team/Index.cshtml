@@ -1,0 +1,67 @@
+@page "/admin/doi-ngu"
+@model FieldSalesDms.Web.Pages.Admin.Team.IndexModel
+@{
+    var provinces = Model.All.GroupBy(m => (m.ProvinceId, m.Province)).OrderByDescending(g => g.Sum(m => m.Pace.Qty)).ThenBy(g => g.Key.Province).ToList();
+    var inProvince = Model.All.Where(m => Model.ProvinceId is null || m.ProvinceId == Model.ProvinceId).ToList();
+    var filter = TeamService.Filters.FirstOrDefault(f => f.Slug == (Model.Filter ?? ""));
+    var place = provinces.FirstOrDefault(g => g.Key.ProvinceId == Model.ProvinceId)?.Key.Province ?? "Toàn phòng";
+    string Color(string? grade) => grade is not null && IndexModel.GradeColors.TryGetValue(grade, out var c) ? c : "#64748B";
+    ViewData["Title"] = "Đội ngũ";
+    ViewData["Sub"] = $"{Model.All.Count:N0} chuyên viên ở {provinces.Count} tỉnh, {Model.All.Count(m => m.Attention.Count > 0)} người cần để ý. Chọn một tỉnh để xem từng người, bấm một cột ngày để mở đúng ngày đó.";
+}
+<div id="team">
+    <nav class="tmb" aria-label="Chọn tỉnh">
+        @foreach (var g in provinces)
+        {
+            var on = g.Key.ProvinceId == Model.ProvinceId;
+            var warn = g.Count(m => m.Attention.Count > 0);
+            var pace = new SalesPace(g.Sum(m => m.Pace.Qty), g.Sum(m => m.Pace.LastYearFull), g.First().Pace.Elapsed, []);
+            <a href="@Model.Link(on ? null : g.Key.ProvinceId, Model.Filter)" aria-current="@(on ? "true" : null)"><b>@g.Key.Province</b>
+                <em class="c-@pace.Band" title="Nếu giữ nhịp tháng này, so với cùng kỳ năm trước">@(pace.ProjectedPct is { } p ? $"{p}%" : "")</em>
+                <small>@g.Count() người@(warn > 0 ? $", {warn} cần để ý" : "")</small>
+                <span class="tmx">@foreach (var m in g) {<i class="ava" style="--c:@Color(m.Grade)" data-tt="@m.FullName@(m.Grade is null ? "" : "|Loại " + m.Grade)">@m.Initials</i>}</span></a>
+        }
+    </nav>
+    <div class="tmf">
+        <nav class="chips" aria-label="Lọc theo tình trạng">
+            @foreach (var f in TeamService.Filters)
+            {
+                <a href="@Model.Link(Model.ProvinceId, f.Slug)" aria-current="@(f.Slug == filter.Slug ? "true" : null)">@f.Title <small>@inProvince.Count(f.Match)</small></a>
+            }
+        </nav>
+        <form method="get" hx-get="/admin/doi-ngu" hx-target="#team-list" hx-select="#team-list" hx-swap="outerHTML" hx-trigger="submit, input delay:300ms" hx-push-url="true">
+            @if (Model.ProvinceId is not null) {<input type="hidden" name="tinh" value="@Model.ProvinceId" />}
+            @if (!string.IsNullOrEmpty(Model.Filter)) {<input type="hidden" name="loc" value="@Model.Filter" />}
+            <input type="search" name="q" value="@Model.Q" class="form-control" placeholder="Tên, số điện thoại, khu vực" aria-label="Tìm chuyên viên" autocomplete="off" />
+        </form>
+    </div>
+    <section class="card-b tml" id="team-list">
+        <div class="bar"><h2>@(Model.Filtered ? $"{place}{(string.IsNullOrEmpty(filter.Slug) ? "" : ", " + filter.Title.ToLowerInvariant())}: {Model.Shown.Count:N0} người" : "Nên xem trước")</h2>@if (Model.Filtered) {<a href="/admin/doi-ngu">Bỏ lọc</a>}</div>
+        @if (Model.Shown.Count > 0)
+        {
+            <div class="tmr tmh" aria-hidden="true"><span>Chuyên viên</span><span>So cùng kỳ</span><span>Hôm nay</span><span>7 ngày gần nhất</span><span>Cần để ý</span><span>Loại</span></div>
+        }
+        @foreach (var m in Model.Shown)
+        {
+            var max = Math.Max(1, m.Days.Count == 0 ? 0 : m.Days.Max(d => d.Qty));
+            <div class="tmr">
+                <a class="tmw" href="/admin/doi-ngu/@m.Id"><i class="ava" style="--c:@Color(m.Grade)" aria-hidden="true">@m.Initials</i><span><b>@m.FullName</b><small>@m.Province@(m.Area is null ? "" : ", " + m.Area)</small><small class="num">@PhoneNumber.Format(m.Phone)</small></span></a>
+                @if (m.Pace.ProjectedPct is { } pct)
+                {
+                    <span class="tmp">@MiniChart.Bullet(m.Pace.Qty, m.Pace.LastYearFull, m.Pace.Elapsed, m.Pace.Band)<b class="num">@pct%</b></span>
+                }
+                else {<span class="muted small">Chưa có cùng kỳ</span>}
+                <span class="tmt"><b class="num">@(m.TodayQty > 0 ? $"{m.TodayQty:N0} bao" : "Chưa bán")</b><small>@m.TodayVisits phiếu</small></span>
+                <span class="tmd">
+                    @foreach (var (day, qty) in m.Days)
+                    {
+                        <a href="/admin/doi-ngu/@m.Id/hanh-trinh?thang=@day.ToString("yyyy-MM")&amp;ngay=@day.ToString("yyyy-MM-dd")" data-tt="Ngày @day.ToString("dd/MM")|@qty.ToString("N0") bao|Bấm để xem việc trong ngày" aria-label="Ngày @day.ToString("dd/MM"), @qty.ToString("N0") bao"><i class="@(day == m.Days[^1].Day ? "now" : "")" style="height:@Math.Max(2, qty * 34 / max)px"></i><small>@day.Day</small></a>
+                    }
+                </span>
+                <span class="tmy">@foreach (var a in m.Attention) {<span class="tag warn">@a</span>}</span>
+                @if (m.Grade is { } grade) {<span class="grade-b" style="--c:@Color(grade)" title="Xếp loại tháng gần nhất">@grade</span>} else {<span class="muted small">Chưa có</span>}
+            </div>
+        }
+        @if (Model.Shown.Count == 0) {<p class="empty muted text-center p-4 m-0">@(Model.All.Count == 0 ? "Chưa có chuyên viên nào." : "Không có ai khớp. Thử bỏ bớt bộ lọc.")</p>}
+    </section>
+</div>

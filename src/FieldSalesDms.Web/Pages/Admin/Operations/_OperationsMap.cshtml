@@ -1,0 +1,119 @@
+@model OperationsMapModel
+@inject KpiAccess Access
+@inject ScopeService Scope
+@{
+    var v = Model.View;
+    var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var up = v.Crumbs.Count >= 2 ? v.Crumbs[^2].Href : null;
+    var me = await Scope.CurrentAsync();
+    // Bấm sang Diễn biến đúng nơi đang xem (BR-218): toàn phòng, phân hiệu, chuyên viên
+    var trendKey = !me.Can(Perm.TrendView) ? null : v.Level switch
+    {
+        DrillLevel.Company => "all",
+        DrillLevel.Branch when v.LiveScope.BranchId is { } b => "b" + b,
+        DrillLevel.Rep when v.LiveScope.RepId is { } r => TrendService.RepKey(r),
+        _ => null,
+    };
+}
+@if (v.Head is { } hd)
+{
+    var pc = hd.Pace;
+    var gap = pc.Projected - pc.LastYearFull;
+    var held = hd.Stock.Sum(x => x.Qty);
+    // Bấm ô số thì đi tới màn giải thích con số đó (như bản mẫu); không có quyền thì ô chỉ để xem
+    var riskHref = v.Level == DrillLevel.Company ? $"/admin?{Model.Period.Query}&to={OperationsMap.ColorSlug(ColorBy.AtRiskOutlets)}" : null;
+    var stockHref = me.Can(Perm.ReportsView) ? "/admin/hang-hoa?tab=tren-tay" : null;
+    var paceHref = me.Can(Perm.MarketView) ? "/admin/bao-cao/phan-tich" : null;
+    var qtyHref = trendKey is null ? null : $"/admin/dien-bien?k={trendKey}";
+    <div class="figs">
+        <a class="fig" href="@qtyHref" data-tt="@(qtyHref is null ? null : "Bấm để xem diễn biến từng tuần")"><span>@NavMenu.ChipOf("Thị trường")Sản lượng @Model.Period.Label.ToLower()</span><b>@pc.Qty.ToString("N0", vi)<small> bao</small></b><div class="fig-v">@MiniChart.Bullet(pc.Qty, pc.LastYearFull, pc.Elapsed, pc.Band)</div></a>
+        <a class="fig" href="@paceHref" data-tt="@(paceHref is null ? null : "Bấm để xem phân tích và dẫn chứng")"><span>@NavMenu.ChipOf("Thị trường")Dự kiến hết kỳ, so cùng kỳ</span><b class="c-@pc.Band">@(pc.ProjectedPct is { } pp ? pp + "%" : "–")</b><div class="fig-v">@MiniChart.Spark(pc.Weeks, pc.Band, 90, 32)<p>@(pc.ProjectedPct is null ? "Chưa có số cùng kỳ" : $"{(gap < 0 ? "Thấp hơn" : "Cao hơn")} {Math.Abs(gap).ToString("N0", vi)} bao")</p></div></a>
+        <a class="fig" href="@riskHref" data-tt="@(riskHref is null ? null : "Bấm để tô bản đồ theo điểm có nguy cơ")"><span>@NavMenu.ChipOf("Điểm bán")Điểm có nguy cơ</span><b>@hd.Risk.ToString("N0", vi)<small> / @hd.Outlets.ToString("N0", vi)</small></b><div class="fig-v"><p>Lâu không lấy hàng hoặc mua không đều</p></div></a>
+        <a class="fig" href="@stockHref" data-tt="@(stockHref is null ? null : "Bấm để xem hàng trên tay từng chuyên viên")"><span>@NavMenu.ChipOf("Hàng hóa")Hàng trên tay</span><b>@held.ToString("N0", vi)<small> bao@(hd.DaysCover is { } dc ? $", đủ {dc.ToString("0.#", vi)} ngày" : "")</small></b>
+            <div class="fig-v"><span class="stk">@for (var i = 0; i < hd.Stock.Count; i++) {<i style="flex:@hd.Stock[i].Qty;background:@FieldSalesDms.Web.Services.Insights.ProductLook.Color(hd.Stock[i].Product, i)" data-tt="@hd.Stock[i].Product|@hd.Stock[i].Qty.ToString("N0", vi) bao"></i>}</span></div></a>
+    </div>
+}
+else
+{
+    <div class="ops-strip mb-3">
+        @foreach (var t in v.Strip)
+        {
+            <div class="stat"><span>@t.Label</span><b class="num">@(t.Unit.StartsWith("chưa") ? "–" : t.Unit == "%" ? t.Value.ToString("0.#", vi) : t.Value.ToString("N0", vi)) <small>@t.Unit</small></b></div>
+        }
+    </div>
+}
+<div class="ops">
+    <section class="card-b ops-mapcard">
+        <div class="bar">
+            <div class="d-flex gap-2 align-items-center">
+                @if (up is not null) {<a class="btn btn-sm btn-outline-primary" href="@up">‹ Lên một cấp</a>}
+                @if (v.FullHref is { } full) {<a class="btn btn-sm btn-primary" href="@full">Mở đầy đủ</a>}
+                @if (trendKey is not null) {<a class="btn btn-sm btn-outline-primary" href="/admin/dien-bien?k=@trendKey">Diễn biến</a>}
+            </div>
+            @if (v.Level == DrillLevel.Company)
+            {
+                <nav class="seg" aria-label="Tô theo">
+                    @foreach (var (c, label) in new[] { (ColorBy.PctVsLastYear, "% so cùng kỳ"), (ColorBy.AtRiskOutlets, "Điểm có nguy cơ"), (ColorBy.NewProductCoverage, "Phủ sản phẩm mới") })
+                    {
+                        <a href="/admin?@Model.Period.Query&to=@OperationsMap.ColorSlug(c)" aria-current="@(c == Model.ColorBy ? "page" : null)">@label</a>
+                    }
+                </nav>
+            }
+        </div>
+        <div id="omap" class="opsmap" data-url="@Model.MapUrl" data-street="@Model.Tiles.StreetUrl" data-street-attr="@Model.Tiles.StreetAttribution"
+             data-sat="@Model.Tiles.SatelliteUrl" data-sat-attr="@Model.Tiles.SatelliteAttribution" data-boundary="@(Model.Boundary is null ? null : "/geo/" + Model.Boundary)" data-pct="@(v.Level != DrillLevel.Company ? "1" : null)">
+            <div class="omap-off">Chưa tải được bản đồ nền. Bấm tên ở bảng bên cạnh để đi sâu.</div>
+        </div>
+        <div class="legend mt-2">
+            @if (v.Level == DrillLevel.Company && Model.ColorBy == ColorBy.PctVsLastYear)
+            {
+                <b>So với cùng thời điểm năm trước:</b><span><i class="dot good"></i>từ 97%</span><span><i class="dot watch"></i>85–96%</span><span><i class="dot weak"></i>dưới 85%</span><span><i class="dot none"></i>chưa có số</span>
+            }
+            else
+            {
+            <span><i class="dot good"></i>Tốt</span><span><i class="dot watch"></i>Cần chú ý</span><span><i class="dot weak"></i>Yếu</span><span><i class="dot none"></i>Chưa có số</span>
+            }
+        </div>
+        @if (v.Note is { } note) {<p class="muted small m-0 mt-1">@note</p>}
+        @if (Model.Boundary is null && v.Level is DrillLevel.Company or DrillLevel.Branch)
+        {
+            <p class="muted small m-0">Chưa có dữ liệu ranh giới tỉnh, xã sau sáp nhập: bản đồ hiện chấm tại trọng tâm các điểm bán.</p>
+        }
+    </section>
+    @if (v.Side.Any(r => r.Pace is not null))
+    {
+        <aside class="card-b ops-rank">
+            <h2>@v.SideTitle</h2>
+            @foreach (var r in v.Side)
+            {
+                // Cấp dưới hiện % dự kiến nên màu phải theo đúng con số đó, không theo mức tô của bản đồ
+                var band = v.Level == DrillLevel.Company ? r.Band : r.Pace!.Band;
+                <a class="rk2" href="@r.Href"><div><b>@r.Name</b><span>@r.Sub</span></div>@MiniChart.Spark(r.Pace!.Weeks, band)<strong class="c-@band">@(v.Level == DrillLevel.Company ? r.Value : r.Pace.ProjectedPct is { } pr ? pr + "%" : "–")</strong>@MiniChart.Bullet(r.Pace.Qty, r.Pace.LastYearFull, r.Pace.Elapsed, band)</a>
+            }
+        </aside>
+    }
+    else
+    {
+    <aside class="card-t ops-side">
+        <h2 class="px-3 pt-3">@v.SideTitle</h2>
+        <table class="table table-sm align-middle m-0">
+            <tbody>
+            @foreach (var r in v.Side)
+            {
+                <tr>
+                    @if (v.Side.Any(x => x.Band != "none")) {<td><i class="dot @r.Band"></i></td>}
+                    <td>@if (r.Href is { } h) {<a href="@h">@r.Name</a>} else {<span>@r.Name</span>}@if (r.Sub is { } sub) {<small class="muted d-block">@sub</small>}</td>
+                    <td class="text-end num">@r.Value</td>
+                </tr>
+            }
+            @if (v.Side.Count == 0) {<tr><td class="empty">Kỳ này chưa có số liệu.</td></tr>}
+            </tbody>
+        </table>
+    </aside>
+    }
+</div>
+@if (Access.CanViewLiveMap(await Scope.CurrentAsync()))
+{
+    var ls = v.LiveScope;
+    <div id="ops-live" hx-get="/admin/truc-tiep?handler=Feed&ph=@ls.BranchId&khu=@ls.AreaId&cv=@ls.RepId" hx-trigger="load" hx-swap="outerHTML"></div>
+}

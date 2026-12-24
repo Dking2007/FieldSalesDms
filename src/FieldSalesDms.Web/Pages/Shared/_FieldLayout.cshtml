@@ -1,0 +1,65 @@
+@inject IClock Clock
+@{
+    var path = Context.Request.Path.Value?.TrimEnd('/') ?? "";
+    var name = User.FindFirst("full_name")?.Value ?? "";
+    // Đầu trang như bản mẫu: nền trắng; "‹ Trang trước" hoặc dòng nhỏ ở trên, tiêu đề lớn, dòng phụ ở dưới
+    var back = ViewData["Back"] as string;
+    var backText = ViewData["BackText"] as string ?? "Quay lại";
+    var kicker = ViewData["Kicker"] as string;
+    var sub = ViewData["Sub"] as string;
+}
+<!DOCTYPE html>
+<html lang="vi" spellcheck="false">
+<head>
+    <partial name="_Head" />
+    <link rel="stylesheet" href="~/css/field.css" asp-append-version="true" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="server-time" content="@Clock.UtcNow.ToString("O")" />
+    <title>@ViewData["Title"] · FieldSales</title>
+</head>
+<body class="field@(back is not null ? " has-back" : "")">
+    <a class="f-outbox" href="/field/lich-su" data-outbox-strip hidden></a>
+    <header class="f-head" title="@name">
+        @if (back is not null)
+        {
+            <a class="f-hback" href="@back"><partial name="_Icon" model="@("left")" />@backText</a>
+        }
+        else if (kicker is not null)
+        {
+            <small class="f-kick">@kicker</small>
+        }
+        @if (ViewData["Avatar"] is string ava)
+        {
+            <div class="f-mehd">
+                <i class="f-ava" aria-hidden="true">@ava</i>
+                <div><h1>@ViewData["Title"]</h1>@if (!string.IsNullOrWhiteSpace(sub)) {<p class="f-hsub">@sub</p>}</div>
+            </div>
+        }
+        else
+        {
+            <h1>@ViewData["Title"]@if (ViewData["TitleTag"] is string tag) {<span class="f-htag">@tag</span>}</h1>
+            @if (!string.IsNullOrWhiteSpace(sub))
+            {
+                <p class="f-hsub">@sub</p>
+            }
+        }
+    </header>
+    <main class="f-body">
+        @RenderBody()
+    </main>
+    <nav class="f-tabs" aria-label="Điều hướng chính">
+        @foreach (var it in NavMenu.Field)
+        {
+            var on = path == it.Href || (it.Href != "/field" && it.IsOn(path));
+            <a href="@it.Href" class="@(it.Icon == "plus" ? "f-main" : "") @(on ? "on" : "")" aria-current="@(on ? "page" : null)">
+                <partial name="_Icon" model="it.Icon" /><span>@it.Title</span>
+            </a>
+        }
+    </nav>
+    <script src="~/lib/htmx/dist/htmx.min.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/outbox.js" asp-append-version="true"></script>
+    <script src="~/js/field.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

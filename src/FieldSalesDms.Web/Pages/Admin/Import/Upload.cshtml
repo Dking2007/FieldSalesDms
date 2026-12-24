@@ -1,0 +1,18 @@
+@page "/admin/import/{slug}"
+@model FieldSalesDms.Web.Pages.Admin.Import.UploadModel
+@{ var slot = Model.Slot!; ViewData["Title"] = "Nạp " + char.ToLower(slot.Title[0]) + slot.Title[1..]; ViewData["Sub"] = "Không cần đúng thứ tự cột, phần mềm tự nhận tên cột. Xem trước rồi mới ghi."; }
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { (slot.No > 0 ? "Nạp dữ liệu" : slot.Title, slot.No > 0 ? "/admin/import" : slot.ResultHref), ((string)ViewData["Title"]!, null) }; }
+<form method="post" enctype="multipart/form-data" class="card-b" style="max-width:640px">
+    @if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+    @if (slot.Kind == ImportKind.LegacyOutlets)
+    {
+        <div class="row g-3 mb-3">
+            <div class="col-sm-7"><label class="form-label" for="i-r">Sổ của chuyên viên</label><select id="i-r" name="Rep" class="form-select"><option value="">Giao theo khu vực</option>@foreach (var r in Model.Reps) {<option value="@r.Id" selected="@(r.Id.ToString() == Model.Rep)">@r.FullName</option>}</select></div>
+            <div class="col-sm-5"><label class="form-label" for="i-m">Sản lượng của tháng</label><input id="i-m" type="month" name="Month" value="@Model.Month" class="form-control" /></div>
+        </div>
+        <p class="muted small">Sản lượng trong sổ cũ chỉ dùng để đoán thói quen mua lúc đầu, không tính vào doanh số. Bỏ trống tháng thì chỉ nạp tên và địa chỉ.</p>
+    }
+    <label class="form-label" for="i-f">File Excel (.xlsx)</label>
+    <input id="i-f" type="file" name="file" accept=".xlsx" class="form-control" required />
+    <div class="d-flex justify-content-between mt-3"><a class="btn btn-outline-primary" href="/admin/import/@slot.Slug?handler=Template">Tải file mẫu</a><button class="btn btn-primary">Xem trước</button></div>
+</form>

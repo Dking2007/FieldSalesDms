@@ -1,0 +1,10 @@
+@model IReadOnlyList<FeedItem>
+@* Dòng bảng tin "Điểm mới" (BR-106). Tọa độ, mã điểm nằm trong data-*, tên điểm chỉ qua Razor (mã hóa HTML). *@
+@foreach (var it in Model)
+{
+    var icon = it.Kind switch { FeedKind.NewOutlet => "spark", FeedKind.Receipt => "truck", _ => "receipt" };
+    <div class="omap-fi fk-@it.Kind.ToString().ToLowerInvariant()" data-key="@it.Key" data-id="@it.OutletId" data-lat="@(it.Lat is { } la ? GeoPoint.Text(la) : "")" data-lng="@(it.Lng is { } ln ? GeoPoint.Text(ln) : "")" tabindex="0">
+        <span class="omap-fi-i"><partial name="_Icon" model="icon" /></span>
+        <div><b>@it.Title</b><span>@it.Sub</span>@if (it.Labels != OutletLabels.None) {<span class="ol-tags"><partial name="_Labels" model="it.Labels" /></span>}</div>
+    </div>
+}

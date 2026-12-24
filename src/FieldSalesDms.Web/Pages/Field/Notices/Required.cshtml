@@ -1,0 +1,13 @@
+@page "/field/thong-bao/bat-buoc"
+@model FieldSalesDms.Web.Pages.Field.Notices.RequiredModel
+@{
+    ViewData["Title"] = "Thông báo bắt buộc đọc";
+    ViewData["Sub"] = Model.Remaining > 0 ? $"Còn {Model.Remaining} thông báo nữa" : "Đọc xong là vào việc";
+}
+<article class="f-card f-nt f-nt-must">
+    <partial name="_NoticeBody" model="Model.Notice" />
+</article>
+<form method="post">
+    <input type="hidden" name="id" value="@Model.Notice.Id" />
+    <button type="submit" class="btn btn-primary f-big f-ack w-100">Đã hiểu</button>
+</form>

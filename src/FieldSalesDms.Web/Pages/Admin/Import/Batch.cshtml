@@ -1,0 +1,85 @@
+@page "/admin/import/lo/{id:int}"
+@model FieldSalesDms.Web.Pages.Admin.Import.BatchModel
+@{
+    var b = Model.Batch; var done = b.CommittedAtUtc is not null;
+    ViewData["Title"] = "Xem trước: " + Model.Slot.Title.ToLower(); ViewData["Sub"] = $"{b.FileName}, {b.Rows.Count:N0} dòng";
+    // Chỉ hiện cột có trong file hoặc bắt buộc, để bảng không rộng quá
+    var fields = Model.Importer.Fields.Where((f, n) => n == 0 || b.Rows.Any(r => r.Values.ContainsKey(f.Key))).ToList();
+    var columns = b.Columns.Where(c => c is { Confirmed: true, ProductId: not null }).ToList();
+    var ask = b.Columns.Where(c => !c.Confirmed).ToList();
+    var ready = b.Rows.Count(r => r.Writable);
+    string Tag(ImportRowStatus s) => s switch { ImportRowStatus.Ok => "ok", ImportRowStatus.AutoFixed => "info", ImportRowStatus.PossibleDuplicate => "warn", _ => "bad" };
+}
+@{ ViewData[PageChrome.Crumbs] = new List<(string Title, string? Href)> { ("Chọn file khác", Model.Slot.Href), ((string)ViewData["Title"]!, null) }; }
+@if (Model.Error is not null) {<div class="alert alert-danger" role="alert">@Model.Error</div>}
+@if (done)
+{
+    <section class="card-b mb-3"><h2>Đã nhập @b.CommittedCount.ToString("N0") dòng</h2><p class="m-0"><a href="@Model.Slot.ResultHref">Xem kết quả</a>@if (ready < b.Rows.Count) {<text>. Còn @((b.Rows.Count - ready).ToString("N0")) dòng chưa nhập, <a href="/admin/import/lo/@b.Id?handler=Errors">tải về để sửa</a> rồi nạp lại.</text>}</p></section>
+}
+@if (!done && ask.Count > 0)
+{
+    <form method="post" asp-page-handler="Columns" class="card-b mb-3">
+        <h2>Các cột này là sản phẩm nào?</h2>
+        @foreach (var c in ask)
+        {
+            <div class="colask"><input type="hidden" name="keys" value="@c.Header" /><b>@c.Header</b><label>@(c.ProductId is null ? "Không có trong danh mục" : "Có phải " + Model.Products.First(p => p.Id == c.ProductId).Name + "?")
+                <select name="products" class="form-select"><option value="0">Bỏ cột này</option>@foreach (var p in Model.Products) {<option value="@p.Id" selected="@(p.Id == c.ProductId)">@p.Name</option>}</select></label></div>
+        }
+        <div class="text-end"><button class="btn btn-primary">Xác nhận cột</button></div>
+    </form>
+}
+<nav class="chips" aria-label="Lọc theo kết quả">
+    <a href="/admin/import/lo/@b.Id" aria-current="@(Model.Filter is null ? "true" : null)">Tất cả @b.Rows.Count.ToString("N0")</a>
+    @foreach (var s in Enum.GetValues<ImportRowStatus>())
+    {
+        var n = b.Rows.Count(r => r.Status == s);
+        if (n > 0) {<a href="/admin/import/lo/@b.Id?loc=@s" aria-current="@(Model.Filter == s ? "true" : null)">@Labels.Of(s) @n.ToString("N0")</a>}
+    }
+</nav>
+<form id="f" method="post" action="/admin/import/lo/@b.Id?handler=Row&amp;loc=@Model.Filter&amp;p=@Model.PageNo">@Html.AntiForgeryToken()</form>
+<div class="card-t">
+    <table class="table align-middle m-0">
+        <thead><tr><th scope="col">Dòng</th>@foreach (var f in fields) {<th scope="col">@f.Label</th>}@foreach (var c in columns) {<th scope="col" class="text-end">@c.Header</th>}<th scope="col">Kết quả</th><th scope="col"></th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Rows.Items)
+        {
+            if (r.No == Model.Editing)
+            {
+                <tr class="editing"><td class="num">@r.No</td>
+                    <td colspan="@(fields.Count + columns.Count + 2)">
+                        <input form="f" type="hidden" name="no" value="@r.No" />
+                        <div class="rowedit">
+                            @foreach (var (key, label) in Model.Importer.Fields.Select(f => (f.Key, f.Label)).Concat(columns.Select(c => (c.Header, c.Header))))
+                            {
+                                <label><span>@label</span><input form="f" type="hidden" name="keys" value="@key" /><input form="f" name="cells" value="@r.Raw.GetValueOrDefault(key)" class="form-control" /></label>
+                            }
+                            <label><span>Khi nhập</span><select form="f" name="action" class="form-select">
+                                <option value="Merge" selected="@(r.Action == ImportRowAction.Merge)">@(r.Status == ImportRowStatus.PossibleDuplicate ? "Gộp vào mục đã có" : "Nhập dòng này")</option>
+                                @if (r.Status == ImportRowStatus.PossibleDuplicate && Model.Importer.CanCreateDuplicate) {<option value="Create" selected="@(r.Action == ImportRowAction.Create)">Thêm riêng</option>}
+                                <option value="Skip" selected="@(r.Action == ImportRowAction.Skip)">Bỏ qua</option></select></label>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2"><span class="text-danger small">@string.Join("; ", r.Messages)</span><span><a class="btn btn-sm btn-link" href="@Model.Here()">Thôi</a><button form="f" class="btn btn-sm btn-primary">Lưu dòng</button></span></div>
+                    </td></tr>
+                continue;
+            }
+            <tr>
+                <td class="num">@r.No</td>
+                @foreach (var f in fields) {<td>@(r.Get(f.Key) is { Length: > 0 } v ? v : "Trống")</td>}
+                @foreach (var c in columns) {<td class="text-end num">@r.Get(c.Header)</td>}
+                <td><span class="tag @(r.Action == ImportRowAction.Skip ? "" : Tag(r.Status))">@(r.Action == ImportRowAction.Skip ? "Bỏ qua" : Labels.Of(r.Status))</span>@if (r.Messages.Count > 0) {<small class="muted d-block">@string.Join("; ", r.Messages)</small>}</td>
+                <td class="acts">@if (!done) {<a class="btn btn-sm btn-outline-primary" href="@Model.Here(r.No)" aria-label="Sửa dòng @r.No">Sửa</a>}</td>
+            </tr>
+        }
+        @if (Model.Rows.Total == 0) {<tr><td colspan="@(fields.Count + columns.Count + 3)" class="empty">Không còn dòng nào ở mục này.</td></tr>}
+        </tbody>
+    </table>
+</div>
+<partial name="_Pager" model='(Model.Rows.Page, Model.Rows.Pages, Model.Rows.Total, "dòng")' />
+@if (!done)
+{
+    <form method="post" asp-page-handler="Commit" class="savebar">
+        @if (ready < b.Rows.Count) {<a class="btn btn-outline-primary" href="/admin/import/lo/@b.Id?handler=Errors">Tải @((b.Rows.Count - ready).ToString("N0")) dòng chưa nhập được</a>}
+        <button class="btn btn-primary" disabled="@(ready == 0 || ask.Count > 0)">Nhập @ready.ToString("N0") dòng hợp lệ</button>
+        @if (ask.Count > 0) {<span class="muted">Xác nhận các cột sản phẩm trước.</span>}
+    </form>
+}

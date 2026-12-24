@@ -1,0 +1,5 @@
+@model OutletLabels
+@foreach (var l in FieldSalesDms.Web.Services.Lifecycle.OutletLabelRules.Display(Model))
+{
+    <span class="olbl olbl-@l.Icon"><partial name="_Icon" model="l.Icon" />@l.Text</span>
+}

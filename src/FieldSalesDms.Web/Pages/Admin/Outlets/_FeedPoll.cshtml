@@ -1,0 +1,3 @@
+@model FieldSalesDms.Web.Pages.Admin.Outlets.FeedModel
+<partial name="_FeedItems" model="Model.Items.Items" />
+<div id="feed-poll" hx-get="/admin/diem-ban/bang-tin?after=@Model.Items.NextTicks" hx-trigger="every 60s" data-visible-only hx-swap="afterbegin" hx-target="#feed" hx-swap-oob="true"></div>

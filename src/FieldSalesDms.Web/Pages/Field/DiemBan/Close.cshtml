@@ -1,0 +1,52 @@
+@page "/field/diem-ban/{id:int}/dong-cua"
+@model FieldSalesDms.Web.Pages.Field.DiemBan.CloseModel
+@{
+    ViewData["Back"] = "/field/diem-ban";
+    ViewData["BackText"] = "Điểm bán";
+    ViewData["Title"] = "Báo đóng cửa";
+    ViewData["Sub"] = Model.OutletName;
+    var rep = User.FindFirst("full_name")?.Value;
+}
+@if (Model.Done)
+{
+    <section class="f-done" aria-live="polite">
+        <div class="f-done-ok"><partial name="_Icon" model="@("check")" /></div>
+        <h2>Đã báo đóng cửa</h2>
+        <p>Giám sát sẽ xác nhận. Tới lúc đó điểm bán vẫn hiện như cũ.</p>
+        <a class="btn btn-primary f-big w-100" href="/field">Về Hôm nay</a>
+    </section>
+}
+else
+{
+    <form method="post" class="f-visit" data-close-form novalidate data-outlet-name="@Model.OutletName" data-rep="@rep">
+        <p class="f-note">Chụp ảnh cửa hàng đã đóng để Giám sát xác nhận. Điểm bán chỉ chuyển sang Đóng cửa khi Giám sát đồng ý.</p>
+        <input type="hidden" name="PhotoId" value="" data-photo-id />
+        <section class="f-cam" data-photo-box>
+            <h2 class="f-lb">Ảnh cửa hàng <small class="muted">(bắt buộc)</small></h2>
+            <div class="f-camx" data-cam-view role="dialog" aria-modal="true" aria-label="Chụp ảnh điểm đóng cửa" hidden>
+                <div class="f-camx-top">
+                    <button type="button" class="f-camx-close" data-cam-close aria-label="Đóng camera"><partial name="_Icon" model="@("x")" /></button>
+                    <span class="f-camx-gps info">Chụp rõ cửa hàng đã đóng</span>
+                </div>
+                <div class="f-camx-stage">
+                    <video playsinline muted data-cam-video></video>
+                    <i class="f-camx-frame" aria-hidden="true"></i>
+                </div>
+                <p class="f-camx-hint"><partial name="_Icon" model="@("lock")" />Chỉ chụp trực tiếp, không chọn ảnh có sẵn</p>
+                <div class="f-camx-bar"><button type="button" class="f-camx-shut" data-cam-shot aria-label="Chụp ảnh"><i></i></button></div>
+            </div>
+            <img class="f-cam-pic" data-cam-pic alt="Ảnh vừa chụp" hidden />
+            <button type="button" class="btn btn-outline-primary f-big w-100" data-cam-open><partial name="_Icon" model="@("camera")" /> <span data-cam-label>Chụp ảnh</span></button>
+            <input type="file" accept="image/*" capture="environment" data-cam-fallback hidden />
+        </section>
+        <label class="f-lb d-block" for="Reason">Ghi chú <span class="muted">(không bắt buộc)</span></label>
+        <textarea class="form-control f-text" id="Reason" name="Reason" rows="2" maxlength="500" placeholder="Ví dụ chủ chuyển nhà, đã nghỉ bán">@Model.Reason</textarea>
+        <p class="f-err" data-err role="alert" hidden="@(Model.Error is null)">@Model.Error</p>
+        <div class="f-foot"><button type="submit" class="btn btn-primary f-big" data-save>Gửi báo đóng cửa</button></div>
+    </form>
+}
+@section Scripts {
+    <script src="~/js/photo.js" asp-append-version="true"></script>
+    <script src="~/js/camera.js" asp-append-version="true"></script>
+    <script src="~/js/outlet-close.js" asp-append-version="true"></script>
+}

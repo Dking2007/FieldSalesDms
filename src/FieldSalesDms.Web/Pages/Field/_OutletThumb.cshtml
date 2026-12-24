@@ -1,0 +1,10 @@
+@model Guid?
+@* Ảnh nhỏ của điểm bán trong danh sách: ảnh mặt tiền chụp trên điện thoại (BR-161), bản nhỏ 320 px, tải khi cuộn tới; chưa có ảnh thì ô biểu tượng *@
+@if (Model is { } id)
+{
+    <img class="f-thumb" src="/photos/@id/thumb" alt="Ảnh mặt tiền" loading="lazy" decoding="async" width="50" height="40" data-fallback="store" />
+}
+else
+{
+    <span class="f-thumb noimg" aria-hidden="true"><partial name="_Icon" model="@("store")" /></span>
+}

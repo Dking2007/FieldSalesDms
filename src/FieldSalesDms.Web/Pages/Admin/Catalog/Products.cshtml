@@ -1,0 +1,45 @@
+@page "/admin/catalog/products"
+@model FieldSalesDms.Web.Pages.Admin.Catalog.ProductsModel
+@{
+    ViewData["Title"] = "Sản phẩm & giá"; ViewData["Sub"] = "Giá một bao, đồng. Đổi giá phải ghi lý do; phiếu đã lập giữ giá lúc bán.";
+}
+@section Tabs {<partial name="_SettingsNav" />}
+<partial name="Catalog/_CatalogNav" />
+<div id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-select-oob="#flash" hx-swap="outerHTML show:none">
+    <div class="bar"><span class="muted num">@Model.Rows.Count sản phẩm</span>@if (Model.CanEdit) {<a class="btn btn-primary" href="/admin/catalog/products/new" hx-boost="false">Thêm sản phẩm</a>}</div>
+    <form id="f" method="post" asp-page-handler="Price"></form>
+    <div class="card-t">
+        <table class="table align-middle m-0">
+            <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Đơn vị</th><th scope="col" class="text-end">Giá</th><th scope="col">Vòng đời</th><th scope="col" class="text-end">Ra mắt</th><th scope="col"></th></tr></thead>
+            <tbody>
+            @foreach (var (p, pi) in Model.Rows.Select((p, pi) => (p, pi)))
+            {
+                <tr class="@(p.Id == Model.PriceOf ? "editing" : null)">
+                    <td><div class="prod">@if (p.ImagePath is not null) {<img src="/uploads/@p.ImagePath" alt="" loading="lazy" />} else {@Html.Raw(FieldSalesDms.Web.Services.Insights.ProductLook.Mark(p.Name, pi, 36))}<div><b>@p.Name</b><small class="muted d-block">@p.Code</small></div></div></td>
+                    <td>@p.Unit<small class="muted d-block num">@p.PackSize bao một cây</small></td>
+                    @if (p.Id == Model.PriceOf)
+                    {
+                        <td colspan="3">
+                            <div class="d-flex gap-2">
+                                <input form="f" type="hidden" name="id" value="@p.Id" />
+                                <input form="f" name="price" value="@((Model.NewPrice ?? p.Price).ToString("N0"))" class="form-control text-end" inputmode="numeric" style="max-width:130px" aria-label="Giá mới" autofocus />
+                                <input form="f" name="reason" value="@Model.PriceReason" class="form-control" maxlength="500" placeholder="Lý do đổi giá" aria-label="Lý do đổi giá" />
+                            </div>
+                            <span class="text-danger small" role="alert">@Html.ValidationMessage("price")</span>
+                        </td>
+                        <td class="acts"><button form="f" class="btn btn-sm btn-primary">Lưu giá</button><a class="btn btn-sm btn-link" href="/admin/catalog/products">Thôi</a></td>
+                    }
+                    else
+                    {
+                        <td class="text-end num"><b>@p.Price.ToString("N0")</b></td>
+                        <td><span class="tag @(p.Status switch { ProductStatus.Regular => "ok", ProductStatus.New or ProductStatus.Draft => "info", ProductStatus.StopReceiving => "warn", _ => "" })">@Labels.Of(p.Status)</span></td>
+                        <td class="num">@(p.LaunchDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td class="acts">@if (Model.CanEdit) {<a class="btn btn-sm btn-outline-primary" href="/admin/catalog/products?gia=@p.Id" aria-label="Đổi giá @p.Name">Đổi giá</a> <a class="btn btn-sm btn-outline-primary" href="/admin/catalog/products/@p.Id" hx-boost="false" aria-label="Sửa @p.Name">Sửa</a>}</td>
+                    }
+                </tr>
+            }
+            @if (Model.Rows.Count == 0) {<tr><td colspan="6" class="empty">Chưa có sản phẩm nào.</td></tr>}
+            </tbody>
+        </table>
+    </div>
+</div>

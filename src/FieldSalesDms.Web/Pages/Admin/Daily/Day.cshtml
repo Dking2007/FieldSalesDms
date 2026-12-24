@@ -1,0 +1,83 @@
+@page "/admin/so-lieu-ngay"
+@model FieldSalesDms.Web.Pages.Admin.Daily.DayModel
+@using FieldSalesDms.Web.Pages.Admin.Daily
+@{
+    var v = Model.View;
+    string Css(DayEventKind k) => k switch { DayEventKind.Sale => "sale", DayEventKind.NoSale => "none", DayEventKind.Receipt => "recv", _ => "new" };
+    string Tag(DayEventKind k) => k switch { DayEventKind.Sale => "ok", DayEventKind.NoSale => "bad", DayEventKind.Receipt => "info", _ => "" };
+    var kinds = Enum.GetValues<DayEventKind>();
+    var receipts = v.Events.Where(e => e.Kind == DayEventKind.Receipt).ToList();
+    var names = v.Reps.ToDictionary(r => r.RepId, r => r.Name);
+    var byPlace = receipts.GroupBy(e => e.Place).Select(g => (Name: g.Key, Qty: g.Sum(e => e.Qty), Times: g.Count(), Who: string.Join(", ", g.Select(e => names[e.RepId]).Distinct()))).OrderByDescending(x => x.Qty).ToList();
+    var hours = Enumerable.Range(7, 11).Select(h => (Hour: h, Qty: v.Events.Where(e => e.Kind == DayEventKind.Sale && Math.Clamp(e.AtLocal.Hour, 7, 17) == h).Sum(e => e.Qty))).ToList();
+    var (maxPlace, maxHour) = (Math.Max(1, byPlace.Select(x => x.Qty).DefaultIfEmpty(0).Max()), Math.Max(1, hours.Max(h => h.Qty)));
+    ViewData["Title"] = $"{WeekMath.DayName(v.Day.DayOfWeek)}, {v.Day:dd/MM}" + (v.IsToday ? $" · đến {v.NowLocal:HH:mm}" : "");
+    ViewData["Sub"] = v.IsToday ? $"{v.ActiveReps} / {v.Reps.Count} chuyên viên đã dùng phần mềm hôm nay." : $"{v.ActiveReps} / {v.Reps.Count} chuyên viên có ghi phiếu trong ngày.";
+}
+<nav class="dyp" aria-label="Chọn ngày">
+    @foreach (var d in Model.Days)
+    {
+        <a href="@Model.Link(day: d)" aria-current="@(d == v.Day ? "date" : null)" aria-label="@WeekMath.DayName(d.DayOfWeek) @d.ToString("dd/MM")"><small>@(d.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)d.DayOfWeek + 1}")</small><b>@d.Day</b></a>
+    }
+    <form method="get" class="dy-pick"><input type="hidden" name="ph" value="@BranchFilter.Arg(v.BranchId)" />
+        <label class="visually-hidden" for="dy-day">Ngày khác</label><input id="dy-day" type="date" name="ngay" class="form-control" value="@v.Day.ToString("yyyy-MM-dd")" max="@v.Today.ToString("yyyy-MM-dd")" data-autosubmit />
+        <noscript><button class="btn btn-outline-primary">Xem</button></noscript></form>
+</nav>
+<partial name="_BranchFilter" model='new BranchChips(v.Branches, v.BranchId, "ph")' />
+@if (v.IsToday && v.ActiveReps == 0 && Model.Days.Where(d => d < v.Day).Select(d => (DateOnly?)d).LastOrDefault() is { } prev)
+{
+    <p class="tr-note mb-3"><partial name="_Icon" model="@("help")" />Hôm nay chưa ai gửi phiếu, số liệu sẽ hiện dần trong ngày. <a href="@Model.Link(day: prev)">Xem @WeekMath.DayName(prev.DayOfWeek), @prev.ToString("dd/MM")</a></p>
+}
+<div class="dyk">
+    <div><span>Bán</span><b class="num">@v.Sold.ToString("N0")</b><small>bao @if (v.PctVsPrev is { } p) {@MiniChart.Delta(p, v.IsToday ? "ngày trước, cùng giờ" : "ngày trước")}</small></div>
+    <div><span>Phiếu đơn</span><b class="num">@v.Visits.ToString("N0")</b><small>@v.SoldVisits.ToString("N0") có bán</small></div>
+    <div><span>Điểm rải</span><b class="num">@v.Spread.ToString("N0")</b><small>điểm bán có lấy hàng</small></div>
+    <div><span>Nhập từ nhà phân phối</span><b class="num">@v.Received.ToString("N0")</b><small>bao · @receipts.Count lượt · @byPlace.Count nơi</small></div>
+    <div><span>Doanh thu</span><b class="num">@((v.Revenue / 1_000_000m).ToString("#,##0.#", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")))</b><small>triệu đồng</small></div>
+</div>
+<section class="card-b mb-3">
+    <div class="bar mb-1"><h2 class="m-0">Từng chuyên viên trong ngày</h2><div class="lgd">@foreach (var k in kinds) {<span><i class="dyd @Css(k)"></i>@DayEvent.Title(k)</span>}</div></div>
+    <div class="dyl">
+        <div class="dyr dyx"><span></span><span class="dyt">@foreach (var h in new[] { 7, 9, 11, 13, 15, 17 }) {<span style="left:@DayModel.X(h * 60)%">@(h)h</span>}</span><span class="n in">Nhập</span><span class="n">Bán</span></div>
+        @foreach (var r in v.Reps)
+        {
+            <details class="dyw">
+                <summary class="dyr">
+                    <span class="who"><i class="ava" style="--c:@(r.Events.Count == 0 ? "#64748B" : "#2A55BD")" aria-hidden="true">@TeamMember.InitialsOf(r.Name)</i><span><b>@r.Name</b><small>@(r.Area ?? r.Branch)@(r.Places > 0 ? $" · {r.Places} nhà phân phối" : "")</small></span></span>
+                    <span class="dyt">
+                        @if (r.Events.Count == 0) {<em>@r.Idle</em>}
+                        @if (v.IsToday) {<i class="now" style="left:@DayModel.X(v.NowLocal.Hour * 60 + v.NowLocal.Minute)%"></i>}
+                        @foreach (var e in r.Events)
+                        {
+                            <i class="dyd @Css(e.Kind)" style="left:@DayModel.X(e.Minute)%@(e.Kind == DayEventKind.Sale ? $";--s:{Math.Min(18, 8 + e.Qty / 5)}px" : "")" title="@e.AtLocal.ToString("HH:mm") · @DayEvent.Title(e.Kind) · @e.Place@(e.Qty > 0 ? $" · {e.Qty:N0} bao" : "")"></i>
+                        }
+                    </span>
+                    <span class="n in">@(r.Received > 0 ? r.Received.ToString("N0") : "—")</span><span class="n"><b>@r.Sold.ToString("N0")</b></span>
+                </summary>
+                <div class="dye">
+                    @foreach (var e in r.Events)
+                    {
+                        <div><time>@e.AtLocal.ToString("HH:mm")</time><span><span class="tag @Tag(e.Kind)">@(e.Kind == DayEventKind.Receipt ? "Nhập" : DayEvent.Title(e.Kind))</span></span><b>@e.Place</b><span>@e.Detail</span><em>@(e.Distance is { } m ? $"cách {m:N0} m" : "")</em></div>
+                    }
+                    @if (r.Events.Count == 0) {<p class="muted m-0">Không có hoạt động.</p>}
+                    @if (v.CanTravel) {<a class="btn btn-sm btn-outline-primary" href="/admin/doi-ngu/@r.RepId/hanh-trinh?thang=@v.Day.ToString("yyyy-MM")&amp;ngay=@v.Day.ToString("yyyy-MM-dd")">Mở hành trình</a>}
+                </div>
+            </details>
+        }
+        @if (v.Reps.Count == 0) {<p class="muted m-2">Chưa có chuyên viên nào trong phạm vi này.</p>}
+    </div>
+</section>
+<div class="dy2">
+    <section class="card-b"><h2>Nhập hàng theo nhà phân phối</h2>
+        @foreach (var x in byPlace)
+        {
+            <div class="dnb"><span><b>@x.Name</b><small>@x.Times lượt · @x.Who</small></span><span class="blt"><i style="width:@(x.Qty * 100 / maxPlace)%"></i></span><b class="num">@x.Qty.ToString("N0")</b></div>
+        }
+        @if (byPlace.Count == 0) {<p class="muted m-0">Không có lượt nhập.</p>}
+    </section>
+    <section class="card-b"><h2>Bán theo giờ</h2>
+        <div class="dhr" role="img" aria-label="Số bao bán theo giờ: @string.Join(", ", hours.Where(h => h.Qty > 0).Select(h => $"{h.Hour} giờ {h.Qty}"))">
+            @foreach (var h in hours) {<div title="@(h.Hour)h–@(h.Hour + 1)h: @h.Qty.ToString("N0") bao"><i style="height:@(h.Qty * 100 / maxHour)%"></i><span>@h.Hour</span></div>}
+        </div>
+    </section>
+</div>

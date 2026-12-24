@@ -1,0 +1,33 @@
+@model FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.DetailView
+@{
+    var v = Model.Visit;
+    var url = FieldSalesDms.Web.Pages.Admin.TraCuu.PhieuDonModel.Route;
+    var qty = v.Lines.ToDictionary(l => l.ProductId, l => l.Quantity);
+}
+<details class="visit-correct" open="@(Model.Error is not null)">
+    <summary class="btn btn-outline-primary">Sửa có lý do</summary>
+    <form method="post" action="@url?handler=Correct&id=@v.Id" hx-post="@url?handler=Correct&id=@v.Id" hx-target="#vd" class="mt-2">
+        <div class="d-flex gap-3 mb-2">
+            <label class="form-check"><input class="form-check-input" type="radio" name="result" value="Sold" checked="@(v.Result == VisitResult.Sold)" /> Có bán</label>
+            <label class="form-check"><input class="form-check-input" type="radio" name="result" value="NotSold" checked="@(v.Result == VisitResult.NotSold)" /> Không bán</label>
+        </div>
+        <table class="table table-sm align-middle">
+            <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    <tr><td><label for="q-@p.Id">@p.Name</label></td><td style="width:120px"><input class="form-control form-control-sm text-end" id="q-@p.Id" name="q_@p.Id" inputmode="numeric" value="@(qty.TryGetValue(p.Id, out var n) ? n : null)" /></td><td>@p.Unit</td></tr>
+                }
+            </tbody>
+        </table>
+        <label class="form-label" for="ns-@v.Id">Lý do không bán (khi chọn Không bán)</label>
+        <select class="form-select mb-2" id="ns-@v.Id" name="noSaleReasonId">
+            <option value="">Chọn lý do</option>
+            @foreach (var r in Model.Reasons) { <option value="@r.Id" selected="@(v.NoSaleReasonId == r.Id)">@r.Name</option> }
+        </select>
+        <label class="form-label" for="nt-@v.Id">Ghi chú</label>
+        <input class="form-control mb-2" id="nt-@v.Id" name="note" maxlength="500" value="@v.Note" />
+        <label class="form-label" for="rc-@v.Id">Lý do sửa <span class="text-danger">*</span></label>
+        <input class="form-control" id="rc-@v.Id" name="reason" maxlength="500" placeholder="Ví dụ: chuyên viên nhập nhầm số" />
+        <button class="btn btn-primary mt-2">Lưu sửa</button>
+    </form>
+</details>

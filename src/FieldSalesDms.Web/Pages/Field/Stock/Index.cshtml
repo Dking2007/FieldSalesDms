@@ -1,0 +1,84 @@
+@page "/field/hang"
+@model FieldSalesDms.Web.Pages.Field.Stock.IndexModel
+@{
+    ViewData["Title"] = "Hàng trên tay";
+    ViewData["Sub"] = "Tính từ các phiếu đã lưu";
+}
+@if (Model.JustSaved is { } saved)
+{
+    <div class="flash" role="status"><partial name="_Icon" model="@("check")" />Đã lưu phiếu nhận, cộng thêm @saved.Total.ToString("N0") bao</div>
+}
+<section class="f-total" aria-label="Tổng hàng trên tay">
+    <small>Đang cầm</small><b class="num">@Model.Total.ToString("N0")</b><span>bao</span>
+</section>
+
+@if (Model.Rows.Count == 0)
+{
+    <p class="f-card muted">Chưa có hàng trên tay. Lấy hàng ở nhà phân phối thì bấm Nhận hàng để ghi phiếu.</p>
+}
+else
+{
+    <ul class="f-list">
+        @foreach (var r in Model.Rows)
+        {
+            var cls = r.OnHand <= 0 || r.Level == StockLevel.Low ? "f-low" : r.Level == StockLevel.High ? "f-high" : "";
+            var sub = r.OnHand <= 0 ? "Hết hàng" : r.DaysCover is { } d ? $"Đủ khoảng {d} ngày" : null;
+            <li class="@cls">
+                <partial name="/Pages/Field/_ProductMark.cshtml" model="(r.ProductName, r.ProductId)" />
+                <span class="f-list-t">
+                    <b>@r.ProductName</b>
+                    @if (sub is not null || r.SuggestQty > 0)
+                    {
+                        <small>@sub@(r.SuggestQty > 0 ? (sub is null ? "Nên nhập thêm " : ", nên nhập thêm ") + r.SuggestQty.ToString("N0") : "")</small>
+                    }
+                    @if (r.Level is StockLevel.Low or StockLevel.High && r.OnHand > 0)
+                    {
+                        <span class="f-badge">@Labels.Of(r.Level)</span>
+                    }
+                </span>
+                <b class="f-qty num">@r.OnHand.ToString("N0")</b>
+            </li>
+        }
+    </ul>
+}
+<p class="f-note">@Model.Plan.Explanation</p>
+
+<h2 class="f-lb">Nhập gần đây</h2>
+@if (Model.Recent.Count == 0)
+{
+    <p class="f-card muted">Chưa có phiếu nhận nào trong 7 ngày qua.</p>
+}
+else
+{
+    <ul class="f-list">
+        @foreach (var r in Model.Recent)
+        {
+            var (tag, label) = r.Status switch
+            {
+                ReceiptCheckStatus.Checked => ("ok", "Đạt"),
+                ReceiptCheckStatus.NeedsSupplement => ("bad", "Cần bổ sung" + (string.IsNullOrEmpty(r.CheckNote) ? "" : ": " + r.CheckNote)),
+                _ => ("warn", "Chờ kiểm tra"),
+            };
+            <li>
+                <span class="f-list-t">
+                    <b>@r.DistributorName</b>
+                    <small>@Model.When(r.ReceivedAtUtc) · @r.LinesText</small>
+                    <span class="tag @tag">@label</span>
+                </span>
+                <b class="num">+@r.Total.ToString("N0")</b>
+            </li>
+        }
+    </ul>
+}
+<a class="btn btn-outline-primary f-big w-100 mb-2" href="/field/kiem-ke"><partial name="_Icon" model="@("check")" /> Kiểm kê cuối tháng</a>
+
+<div class="f-foot">
+    @if (Model.SuggestTotal > 0)
+    {
+        <a class="btn btn-primary f-big" href="/field/hang/nhap-hang?goi-y=1">Nhận hàng, điền sẵn số nên nhập</a>
+    }
+    else
+    {
+        <a class="btn btn-primary f-big" href="/field/hang/nhap-hang">Nhận hàng</a>
+    }
+</div>
