@@ -139,7 +139,7 @@ gửi lên được tính ngay vào tồn kho (FIFO), doanh số và các bản 
   <br><sub>Bản điện thoại của nhân viên: trang chủ, phiếu đơn, điểm bán, hàng trên tay</sub>
 </p>
 
-<sub>Mọi ảnh chụp từ bản demo với dữ liệu giả.</sub>
+<sub>Mọi ảnh chụp từ <a href="https://fieldsales-dms-demo.onrender.com">bản demo trực tuyến</a> (dữ liệu giả, đặt lại mỗi đêm nên số liệu có thể khác một chút).</sub>
 
 ## Kiến trúc
 
