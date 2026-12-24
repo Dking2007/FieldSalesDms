@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/Dking2007/FieldSalesDms/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Dking2007/FieldSalesDms/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="Giấy phép MIT" src="https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-green"></a>
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4">
   <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-336791">
   <img alt="htmx" src="https://img.shields.io/badge/htmx-Razor%20Pages-3D72D7">
@@ -35,7 +36,7 @@ tự nhập hàng từ nhà phân phối rồi bán lại cho các tạp hóa, �
 
 [Bài toán](#bài-toán) · [Người dùng](#người-dùng) · [Giải pháp](#giải-pháp) · [Tính năng](#tính-năng-chính) ·
 [Ảnh màn hình](#ảnh-màn-hình) · [Kiến trúc](#kiến-trúc) · [Dùng thử](#dùng-thử-nhanh) · [Tự dựng bản demo](#tự-dựng-bản-demo-render--neon) ·
-[Cài đặt](#cài-đặt-trên-máy) · [Kiểm thử](#kiểm-thử) · [Giới hạn](#giới-hạn) · [Tài liệu](#tài-liệu) · [Góp ý](#mình-muốn-xin-góp-ý)
+[Cài đặt](#cài-đặt-trên-máy) · [Kiểm thử](#kiểm-thử) · [Giới hạn](#giới-hạn) · [Tài liệu](#tài-liệu) · [Góp ý](#mình-muốn-xin-góp-ý) · [Giấy phép](#giấy-phép)
 
 ## Bài toán
 
@@ -262,3 +263,7 @@ Mở [issue](https://github.com/Dking2007/FieldSalesDms/issues) hoặc bình lu�
 - Code, tên biến, commit viết **tiếng Anh**; giao diện, thông báo lỗi viết **tiếng Việt có dấu**.
 - Thời gian lưu UTC, ngày nghiệp vụ theo `Asia/Ho_Chi_Minh`; tiền `decimal(18,0)` VND.
 - Không commit secret: dùng `dotnet user-secrets` hoặc biến môi trường.
+
+## Giấy phép
+
+[MIT](LICENSE): dùng, sửa, phân phối lại tự do, kể cả cho mục đích thương mại, miễn giữ dòng bản quyền và giấy phép.
