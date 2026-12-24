@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldSales DMS · Quản lý doanh số & giám sát thị trường</title>
+<meta name="description" content="Phần mềm web mã nguồn mở cho đội bán hàng đi tuyến: phiếu đơn trên điện thoại, bản đồ điều hành, thị trường, KPI và quyết toán tháng cho văn phòng.">
+<meta property="og:title" content="FieldSales DMS">
+<meta property="og:description" content="Doanh số và thị trường, thấy ngay trong ngày. Razor Pages · htmx · PostgreSQL.">
+<meta property="og:image" content="https://dking2007.github.io/FieldSalesDms/images/hero.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua, vào nội dung</a>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top"><img src="images/logo.svg" alt="" width="26" height="32"><span>FieldSales DMS</span></a>
+    <nav aria-label="Mục chính">
+      <a href="#bai-toan">Bài toán</a>
+      <a href="#vai-tro">Vai trò</a>
+      <a href="#noi-bat">Điểm nổi bật</a>
+      <a href="#cong-nghe">Công nghệ</a>
+      <a href="#gop-y">Góp ý</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="https://github.com/Dking2007/FieldSalesDms">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap hero-in">
+    <p class="eyebrow"><span class="dot"></span>Mã nguồn mở · dữ liệu demo hoàn toàn giả</p>
+    <h1>Doanh số và thị trường,<br><span class="grad">thấy ngay trong ngày.</span></h1>
+    <p class="lead">Nhân viên bán hàng ghi phiếu trên điện thoại ngay tại điểm bán. Văn phòng thấy doanh số, hàng trên tay và từng điểm bán trên bản đồ, rồi quyết toán theo phiên tháng.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://fieldsales-dms-demo.onrender.com">Dùng thử trực tuyến
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="btn btn-ghost" href="https://github.com/Dking2007/FieldSalesDms">Xem mã nguồn</a>
+    </div>
+    <p class="hint">Bản demo chạy trên máy chủ miễn phí: lần đầu mở có thể chờ 30–60 giây. Ở trang đăng nhập, bấm một vai trò để vào thử.</p>
+  </div>
+  <div class="wrap shot-hero"><img src="images/hero.png" width="2400" height="1290" alt="Màn Điều hành trên máy tính với bản đồ các tỉnh, màn Thị trường phía sau và hai màn điện thoại của nhân viên"></div>
+  <div class="wrap stats">
+    <div><b>4</b><span>vai trò, mỗi vai trò một menu riêng</span></div>
+    <div><b>~190</b><span>quy tắc nghiệp vụ, mỗi quy tắc có test</span></div>
+    <div><b>1.380+</b><span>test chạy trên PostgreSQL thật</span></div>
+    <div><b>0</b><span>bước build JavaScript</span></div>
+  </div>
+</section>
+
+<section class="sec" id="bai-toan">
+  <div class="wrap">
+    <p class="kicker">Bài toán</p>
+    <h2>Đội bán hàng đi tuyến vẫn đang chạy bằng sổ giấy</h2>
+    <div class="grid4">
+      <article class="card">
+        <span class="ic ic-rose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12l4 4v12H4zM8 10h8M8 14h8M8 18h5"/></svg></span>
+        <h3>Cuối tháng mới biết số</h3>
+        <p>Đơn ghi tay, cuối tháng nộp sổ. Giữa tháng không ai biết người nào bán chậm, tỉnh nào đang tụt.</p>
+      </article>
+      <article class="card">
+        <span class="ic ic-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg></span>
+        <h3>Không rõ hàng ở đâu</h3>
+        <p>Đã lấy bao nhiêu từ nhà phân phối, đã bán bao nhiêu, còn trên tay bao nhiêu: chỉ biết khi kiểm kê.</p>
+      </article>
+      <article class="card">
+        <span class="ic ic-violet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+        <h3>Điểm bán nằm trong trí nhớ</h3>
+        <p>Tạp hóa nào lâu không lấy hàng, điểm nào đóng cửa: người nghỉ việc là mất theo.</p>
+      </article>
+      <article class="card">
+        <span class="ic ic-cyan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM4 9h16M9 9v12"/></svg></span>
+        <h3>Báo cáo làm lại bằng tay</h3>
+        <p>Mỗi tháng dựng lại bảng tính theo mẫu giấy để ký, đóng dấu.</p>
+      </article>
+    </div>
+    <div class="flow">
+      <img src="images/banner.svg" width="1280" height="300" alt="Luồng dữ liệu: nhân viên lập phiếu trên điện thoại, máy chủ áp quy tắc nghiệp vụ, văn phòng xem bản đồ, KPI và báo cáo">
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="vai-tro">
+  <div class="wrap">
+    <p class="kicker">Theo vai trò</p>
+    <h2>Mỗi người thấy đúng phần việc của mình</h2>
+    <div class="tabs" role="tablist" aria-label="Vai trò">
+      <button role="tab" id="t-tp" aria-controls="p-tp" aria-selected="true">Trưởng phòng</button>
+      <button role="tab" id="t-gs" aria-controls="p-gs" aria-selected="false" tabindex="-1">Giám sát</button>
+      <button role="tab" id="t-th" aria-controls="p-th" aria-selected="false" tabindex="-1">Tổng hợp</button>
+      <button role="tab" id="t-nv" aria-controls="p-nv" aria-selected="false" tabindex="-1">Nhân viên</button>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-tp" aria-labelledby="t-tp">
+      <div class="panel-txt">
+        <h3>Thấy ngay chỗ nào đang chậm</h3>
+        <ul>
+          <li>Bản đồ điều hành tô màu từng tỉnh theo % so cùng kỳ, bấm để đi sâu tới khu vực, người, điểm bán.</li>
+          <li>Dự báo hết tháng: giữ nhịp hiện tại thì đạt bao nhiêu, cần bán thêm bao nhiêu mỗi ngày.</li>
+          <li>Thị trường theo sản phẩm, nhóm điểm bán, điểm có nguy cơ thôi mua.</li>
+          <li>KPI có trọng số, xếp loại đội ngũ, trình chiếu lên TV phòng họp.</li>
+        </ul>
+      </div>
+      <div class="panel-shots">
+        <a href="images/dieu-hanh.png"><img loading="lazy" src="images/dieu-hanh.png" width="2160" height="1350" alt="Màn Điều hành với bản đồ các tỉnh và danh sách phân hiệu chậm nhất"></a>
+        <div class="two">
+          <a href="images/tong-quan.png"><img loading="lazy" src="images/tong-quan.png" width="2160" height="1350" alt="Màn Tổng quan với dự báo hết tháng và bảng theo phân hiệu"></a>
+          <a href="images/thi-truong.png"><img loading="lazy" src="images/thi-truong.png" width="2160" height="1350" alt="Màn Thị trường với biểu đồ theo tháng"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-gs" aria-labelledby="t-gs" hidden>
+      <div class="panel-txt">
+        <h3>Giữ danh mục và điểm bán sạch</h3>
+        <ul>
+          <li>Bản đồ điểm bán theo khu vực, lọc theo tình trạng: mới, ổn định, nguy cơ, đóng cửa.</li>
+          <li>Hàng chờ xác minh điểm mới do nhân viên báo lên, kèm ảnh và vị trí.</li>
+          <li>Theo dõi trực tiếp trong ngày: ai đang ở đâu, đã ghé bao nhiêu điểm.</li>
+          <li>Sản phẩm, giá, nhà phân phối, thông báo cho nhân viên có xác nhận đã đọc.</li>
+        </ul>
+      </div>
+      <div class="panel-shots">
+        <a href="images/ban-do-diem-ban.png"><img loading="lazy" src="images/ban-do-diem-ban.png" width="2160" height="1350" alt="Bản đồ điểm bán với cây khu vực và danh sách điểm trong khung"></a>
+        <div class="two">
+          <a href="images/truc-tiep.png"><img loading="lazy" src="images/truc-tiep.png" width="2160" height="1350" alt="Màn Trực tiếp trong ngày"></a>
+          <a href="images/chuoi-hang.png"><img loading="lazy" src="images/chuoi-hang.png" width="2160" height="1350" alt="Màn Chuỗi hàng từ nhà phân phối tới điểm bán"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-th" aria-labelledby="t-th" hidden>
+      <div class="panel-txt">
+        <h3>Quyết toán tháng có chứng từ</h3>
+        <ul>
+          <li>Kiểm kê cuối tháng, đối chiếu chênh lệch từng người, từng sản phẩm.</li>
+          <li>Phiên tháng: Chuẩn bị → Nhận phiên → Chạy phiên → Quyết toán, chốt sổ.</li>
+          <li>Xuất Excel đúng bố cục mẫu giấy để ký, đóng dấu rồi tải ảnh lên.</li>
+          <li>Lưu trữ có khóa, nhật ký sửa đổi nối chuỗi băm: sửa lén là lộ.</li>
+        </ul>
+      </div>
+      <div class="panel-shots">
+        <a href="images/cuoi-thang.png"><img loading="lazy" src="images/cuoi-thang.png" width="2160" height="1350" alt="Màn Cuối tháng với biểu đồ kiểm kê"></a>
+        <div class="two">
+          <a href="images/phien-thang.png"><img loading="lazy" src="images/phien-thang.png" width="2160" height="1350" alt="Màn Phiên tháng"></a>
+          <a href="images/doi-ngu.png"><img loading="lazy" src="images/doi-ngu.png" width="2160" height="1350" alt="Màn Đội ngũ với KPI từng người"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" role="tabpanel" id="p-nv" aria-labelledby="t-nv" hidden>
+      <div class="panel-txt">
+        <h3>Ghi đơn trong vài giây, ngay tại quầy</h3>
+        <ul>
+          <li>Danh sách <i>Nên ghé hôm nay</i> theo thói quen mua của từng điểm.</li>
+          <li>Phiếu đơn gợi ý số lượng theo lần trước, chụp ảnh trực tiếp, lấy vị trí khi lập phiếu.</li>
+          <li>Mất mạng vẫn ghi được, có mạng lại tự gửi.</li>
+          <li>Hàng trên tay, nhận hàng từ nhà phân phối, chốt ngày, kế hoạch tuần.</li>
+        </ul>
+      </div>
+      <div class="phones">
+        <img loading="lazy" src="images/dt-trang-chu.png" width="780" height="1688" alt="Trang chủ của nhân viên trên điện thoại">
+        <img loading="lazy" src="images/dt-phieu-don.png" width="780" height="1688" alt="Chọn điểm bán để lập phiếu đơn">
+        <img loading="lazy" src="images/dt-hang.png" width="780" height="1688" alt="Hàng trên tay">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="noi-bat">
+  <div class="wrap">
+    <p class="kicker">Điểm nổi bật</p>
+    <h2>Viết cho chạy thật, không chỉ để trình diễn</h2>
+    <div class="grid3">
+      <article class="feat"><span class="ic ic-blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span><h3>Quy tắc là nguồn sự thật</h3><p>Mỗi quy tắc nghiệp vụ có mã <code>BR-xx</code> và ít nhất một test mang mã đó, ví dụ <code>BR24_cannot_sell_more_than_on_hand</code>.</p></article>
+      <article class="feat"><span class="ic ic-green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg></span><h3>Ai thấy gì là do quyền</h3><p>Mọi truy vấn nghiệp vụ đi qua một <code>ScopeService</code>: nhân viên chỉ thấy khu vực mình, giám sát thấy phân hiệu mình.</p></article>
+      <article class="feat"><span class="ic ic-violet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span><h3>Không sửa lén được</h3><p>Chứng từ không xóa cứng, sửa phải có lý do; nhật ký nối chuỗi băm có lệnh kiểm tra.</p></article>
+      <article class="feat"><span class="ic ic-cyan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span><h3>Nhẹ cho điện thoại cũ</h3><p>Khu điện thoại không tải thư viện nặng, nút cao ít nhất 48 px, kiểm ở bề rộng 360 px.</p></article>
+      <article class="feat"><span class="ic ic-amber"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 6 16 3-8h4"/></svg></span><h3>Chạy được trong mạng nội bộ</h3><p>Thư viện giao diện có sẵn trong repo, không cần Internet để vận hành.</p></article>
+      <article class="feat"><span class="ic ic-rose"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 4.5l15 15"/></svg></span><h3>Không theo dõi nhân viên</h3><p>Không lấy GPS liên tục; vị trí chỉ lấy khi lập phiếu, nhân viên đọc và đồng ý trước.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="cong-nghe">
+  <div class="wrap">
+    <p class="kicker">Công nghệ</p>
+    <h2>Một ứng dụng web, render phía máy chủ</h2>
+    <ul class="chips">
+      <li>.NET 10</li><li>ASP.NET Core Razor Pages</li><li>htmx</li><li>Bootstrap 5</li><li>EF Core</li><li>PostgreSQL 16</li><li>ASP.NET Core Identity</li><li>Leaflet</li><li>Chart.js</li><li>ClosedXML</li><li>xUnit + Testcontainers</li>
+    </ul>
+    <p class="muted center">Cố ý không dùng: Blazor, SPA, MediatR, AutoMapper, Repository pattern, npm build.</p>
+  </div>
+</section>
+
+<section class="sec" id="gop-y">
+  <div class="wrap">
+    <div class="ask">
+      <div>
+        <h2>Mình đang xin góp ý</h2>
+        <p>Kiến trúc có ổn khi phần mềm lớn dần? Cách ghi chứng từ và tồn kho chỗ nào dễ sai? Màn hình nào rối, chữ nào khó hiểu? Mọi ý kiến đều quý.</p>
+      </div>
+      <div class="cta">
+        <a class="btn btn-light" href="https://github.com/Dking2007/FieldSalesDms/issues/new">Gửi góp ý</a>
+        <a class="btn btn-outline-light" href="https://fieldsales-dms-demo.onrender.com">Dùng thử</a>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span><img src="images/logo.svg" alt="" width="18" height="22"> FieldSales DMS</span>
+    <span>Giấy phép <a href="https://github.com/Dking2007/FieldSalesDms/blob/main/LICENSE">MIT</a> · Tên công ty, sản phẩm, người và số liệu đều là dữ liệu giả</span>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

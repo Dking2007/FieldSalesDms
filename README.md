@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="https://dking2007.github.io/FieldSalesDms/"><b>Trang giới thiệu</b></a> ·
   <a href="https://fieldsales-dms-demo.onrender.com"><b>Dùng thử trực tuyến</b></a> ·
   <a href="#ảnh-màn-hình"><b>Ảnh màn hình</b></a> ·
   <a href="#tài-liệu"><b>Tài liệu</b></a> ·
