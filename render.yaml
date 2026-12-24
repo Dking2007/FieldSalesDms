@@ -5,6 +5,7 @@ services:
     name: fieldsales-dms-demo
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
